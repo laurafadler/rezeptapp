@@ -1,0 +1,34 @@
+{
+  "id": "rote-linsensuppe",
+  "titel": "Rote Linsensuppe mit Kokosmilch",
+  "beschreibung": "Cremig, schnell und aus dem Vorrat gekocht.",
+  "portionen": { "menge": 4, "einheit": "Portionen" },
+  "zeit": { "aktiv": 15, "gesamt": 35 },
+  "bild": null,
+  "quelle": { "typ": "eigenes", "name": "Erfundenes Beispiel", "url": "" },
+  "tags": {
+    "gericht": ["Suppe", "Hauptgericht"],
+    "anlass": ["Feierabend"],
+    "ernaehrung": ["vegan"],
+    "kueche": []
+  },
+  "zutaten": [
+    { "gruppe": null, "original": "1 Zwiebel", "menge": 1, "mengeBis": null, "einheit": null, "name": "Zwiebel", "zutat": "zwiebel" },
+    { "gruppe": null, "original": "2 Zehen Knoblauch", "menge": 2, "mengeBis": null, "einheit": "zehe", "name": "Knoblauch", "zutat": "knoblauch" },
+    { "gruppe": null, "original": "1 EL Olivenöl", "menge": 1, "mengeBis": null, "einheit": "el", "name": "Olivenöl", "zutat": "olivenoel" },
+    { "gruppe": null, "original": "1 TL Kreuzkümmel", "menge": 1, "mengeBis": null, "einheit": "tl", "name": "Kreuzkümmel, gemahlen", "zutat": "kreuzkuemmel" },
+    { "gruppe": null, "original": "250 g rote Linsen", "menge": 250, "mengeBis": null, "einheit": "g", "name": "rote Linsen", "zutat": "rote-linsen" },
+    { "gruppe": null, "original": "1 Dose stückige Tomaten", "menge": 1, "mengeBis": null, "einheit": "dose", "name": "stückige Tomaten", "zutat": "tomate-dose" },
+    { "gruppe": null, "original": "800 ml Gemüsebrühe", "menge": 800, "mengeBis": null, "einheit": "ml", "name": "Gemüsebrühe", "zutat": "gemuesebruehe" },
+    { "gruppe": null, "original": "200 ml Kokosmilch", "menge": 200, "mengeBis": null, "einheit": "ml", "name": "Kokosmilch", "zutat": "kokosmilch" },
+    { "gruppe": null, "original": "Salz nach Geschmack", "menge": null, "mengeBis": null, "einheit": null, "name": "Salz nach Geschmack", "zutat": "salz" }
+  ],
+  "schritte": [
+    { "text": "Zwiebel und Knoblauch fein würfeln und im Öl glasig dünsten. Den Kreuzkümmel kurz mitrösten.", "minuten": null, "temperaturen": [] },
+    { "text": "Linsen abspülen und mit Tomaten und Brühe in den Topf geben. Aufkochen und bei kleiner Hitze 20 Minuten köcheln lassen.", "minuten": 20, "temperaturen": [] },
+    { "text": "Die Kokosmilch einrühren, kurz erwärmen und mit Salz abschmecken.", "minuten": null, "temperaturen": [] }
+  ],
+  "notizen": "",
+  "pruefen": ["Beispiel für einen Hinweis: Die Größe der Tomatendose steht nicht in der Quelle."],
+  "hinzugefuegt": "2026-12-20"
+}

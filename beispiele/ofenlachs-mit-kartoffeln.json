@@ -1,0 +1,35 @@
+{
+  "id": "ofenlachs-mit-kartoffeln",
+  "titel": "Ofenlachs mit Zitronenkartoffeln",
+  "beschreibung": "Alles von einem Blech, wenig Abwasch.",
+  "portionen": { "menge": 2, "einheit": "Portionen" },
+  "zeit": { "aktiv": 15, "gesamt": 60 },
+  "bild": "ofenlachs-mit-kartoffeln.svg",
+  "quelle": { "typ": "eigenes", "name": "Erfundenes Beispiel", "url": "" },
+  "tags": {
+    "gericht": ["Hauptgericht"],
+    "anlass": ["Feierabend"],
+    "ernaehrung": ["glutenfrei"],
+    "kueche": []
+  },
+  "zutaten": [
+    { "gruppe": "Kartoffeln", "original": "500 g kleine Kartoffeln", "menge": 500, "mengeBis": null, "einheit": "g", "name": "kleine Kartoffeln", "zutat": "kartoffel" },
+    { "gruppe": "Kartoffeln", "original": "2 EL Olivenöl", "menge": 2, "mengeBis": null, "einheit": "el", "name": "Olivenöl", "zutat": "olivenoel" },
+    { "gruppe": "Kartoffeln", "original": "2-3 Knoblauchzehen", "menge": 2, "mengeBis": 3, "einheit": "zehe", "name": "Knoblauch", "zutat": "knoblauch" },
+    { "gruppe": "Kartoffeln", "original": "1 Bio-Zitrone", "menge": 1, "mengeBis": null, "einheit": null, "name": "Bio-Zitrone", "zutat": "zitrone" },
+    { "gruppe": "Lachs", "original": "2 Lachsfilets (je ca. 150 g)", "menge": 2, "mengeBis": null, "einheit": null, "name": "Lachsfilets (je ca. 150 g)", "zutat": "lachs" },
+    { "gruppe": "Lachs", "original": "1/2 Bund Dill", "menge": 0.5, "mengeBis": null, "einheit": "bund", "name": "Dill", "zutat": "dill" },
+    { "gruppe": "Lachs", "original": "Salz und Pfeffer", "menge": null, "mengeBis": null, "einheit": null, "name": "Salz", "zutat": "salz" },
+    { "gruppe": "Lachs", "original": "Salz und Pfeffer", "menge": null, "mengeBis": null, "einheit": null, "name": "Pfeffer", "zutat": "pfeffer" }
+  ],
+  "schritte": [
+    { "text": "Den Ofen auf {t1} Ober-/Unterhitze vorheizen.", "minuten": null, "temperaturen": [{ "original": "200 °C", "wert": 200, "einheit": "C", "art": "ofen" }] },
+    { "text": "Kartoffeln halbieren, Knoblauch hacken. Beides mit Öl und Salz auf einem Blech mischen und 30 Minuten backen.", "minuten": 30, "temperaturen": [] },
+    { "text": "Die Zitrone in Scheiben schneiden. Den Lachs salzen und pfeffern, mit den Zitronenscheiben zu den Kartoffeln legen.", "minuten": null, "temperaturen": [] },
+    { "text": "Etwa 15 Minuten weiterbacken, bis der Lachs innen {t1} erreicht hat.", "minuten": 15, "temperaturen": [{ "original": "63 °C", "wert": 63, "einheit": "C", "art": "kern" }] },
+    { "text": "Den Dill hacken und darüberstreuen.", "minuten": null, "temperaturen": [] }
+  ],
+  "notizen": "",
+  "pruefen": [],
+  "hinzugefuegt": "2026-12-20"
+}

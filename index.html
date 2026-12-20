@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Liste erlaubter Quellen: nur die App selbst und die GitHub-API (ab Schritt 2) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>Rezepte</title>
+  <link rel="icon" href="icons/topf.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/stil.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main id="inhalt"><p class="status">Rezepte werden geladen …</p></main>
+  <noscript>Bitte JavaScript einschalten, um die Rezepte zu sehen.</noscript>
+</body>
+</html>

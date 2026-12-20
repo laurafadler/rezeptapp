@@ -1,0 +1,33 @@
+{
+  "einheiten": {
+    "g": { "name": "g", "mehrzahl": "g" },
+    "kg": { "name": "kg", "mehrzahl": "kg" },
+    "ml": { "name": "ml", "mehrzahl": "ml" },
+    "l": { "name": "l", "mehrzahl": "l" },
+    "el": { "name": "EL", "mehrzahl": "EL" },
+    "el-au": { "name": "EL (Australien)", "mehrzahl": "EL (Australien)" },
+    "tl": { "name": "TL", "mehrzahl": "TL" },
+    "cup-us": { "name": "cup (US)", "mehrzahl": "cups (US)" },
+    "cup-metrisch": { "name": "cup (metrisch)", "mehrzahl": "cups (metrisch)" },
+    "fl-oz-us": { "name": "fl oz (US)", "mehrzahl": "fl oz (US)" },
+    "pint-us": { "name": "pint (US)", "mehrzahl": "pints (US)" },
+    "pint-uk": { "name": "pint (UK)", "mehrzahl": "pints (UK)" },
+    "quart-us": { "name": "quart (US)", "mehrzahl": "quarts (US)" },
+    "oz": { "name": "oz", "mehrzahl": "oz" },
+    "lb": { "name": "lb", "mehrzahl": "lb" },
+    "stick": { "name": "stick", "mehrzahl": "sticks" },
+    "prise": { "name": "Prise", "mehrzahl": "Prisen" },
+    "stueck": { "name": "Stück", "mehrzahl": "Stück" },
+    "zehe": { "name": "Zehe", "mehrzahl": "Zehen" },
+    "bund": { "name": "Bund", "mehrzahl": "Bund" },
+    "zweig": { "name": "Zweig", "mehrzahl": "Zweige" },
+    "blatt": { "name": "Blatt", "mehrzahl": "Blätter" },
+    "scheibe": { "name": "Scheibe", "mehrzahl": "Scheiben" },
+    "handvoll": { "name": "Handvoll", "mehrzahl": "Handvoll" },
+    "dose": { "name": "Dose", "mehrzahl": "Dosen" },
+    "glas": { "name": "Glas", "mehrzahl": "Gläser" },
+    "becher": { "name": "Becher", "mehrzahl": "Becher" },
+    "packung": { "name": "Packung", "mehrzahl": "Packungen" },
+    "wuerfel": { "name": "Würfel", "mehrzahl": "Würfel" }
+  }
+}

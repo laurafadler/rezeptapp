@@ -1,0 +1,37 @@
+{
+  "id": "blaubeer-pancakes",
+  "titel": "Blaubeer-Pancakes",
+  "beschreibung": "Fluffige Pancakes fürs Wochenende.",
+  "portionen": { "menge": 12, "einheit": "Pancakes" },
+  "zeit": { "aktiv": 25, "gesamt": 25 },
+  "bild": "blaubeer-pancakes.svg",
+  "quelle": { "typ": "webseite", "name": "Erfundenes Beispiel", "url": "https://example.com/" },
+  "tags": {
+    "gericht": ["Frühstück"],
+    "anlass": ["Brunch"],
+    "ernaehrung": ["vegetarisch"],
+    "kueche": ["amerikanisch"]
+  },
+  "zutaten": [
+    { "gruppe": "Teig", "original": "1 1/2 cups all-purpose flour", "menge": 1.5, "mengeBis": null, "einheit": "cup-us", "name": "Weizenmehl (Type 405)", "zutat": "weizenmehl" },
+    { "gruppe": "Teig", "original": "2 tablespoons sugar", "menge": 2, "mengeBis": null, "einheit": "el", "name": "Zucker", "zutat": "zucker" },
+    { "gruppe": "Teig", "original": "2 teaspoons baking powder", "menge": 2, "mengeBis": null, "einheit": "tl", "name": "Backpulver", "zutat": "backpulver" },
+    { "gruppe": "Teig", "original": "1 pinch of salt", "menge": 1, "mengeBis": null, "einheit": "prise", "name": "Salz", "zutat": "salz" },
+    { "gruppe": "Teig", "original": "1 1/4 cups milk", "menge": 1.25, "mengeBis": null, "einheit": "cup-us", "name": "Milch", "zutat": "milch" },
+    { "gruppe": "Teig", "original": "1 egg", "menge": 1, "mengeBis": null, "einheit": null, "name": "Ei", "zutat": "ei" },
+    { "gruppe": "Teig", "original": "3 tablespoons melted butter", "menge": 3, "mengeBis": null, "einheit": "el", "name": "Butter, geschmolzen", "zutat": "butter" },
+    { "gruppe": "Teig", "original": "1 cup blueberries", "menge": 1, "mengeBis": null, "einheit": "cup-us", "name": "Blaubeeren", "zutat": "blaubeere" },
+    { "gruppe": "Zum Braten", "original": "butter for the pan", "menge": null, "mengeBis": null, "einheit": null, "name": "Butter für die Pfanne", "zutat": "butter" }
+  ],
+  "schritte": [
+    { "text": "Den Ofen zum Warmhalten auf {t1} vorheizen.", "minuten": null, "temperaturen": [{ "original": "200°F", "wert": 200, "einheit": "F", "art": "ofen" }] },
+    { "text": "Mehl, Zucker, Backpulver und Salz in einer Schüssel mischen.", "minuten": null, "temperaturen": [] },
+    { "text": "Milch, Ei und geschmolzene Butter verquirlen. Zur Mehlmischung geben und nur kurz verrühren, kleine Klümpchen dürfen bleiben.", "minuten": null, "temperaturen": [] },
+    { "text": "Den Teig 5 Minuten ruhen lassen, dann die Blaubeeren unterheben.", "minuten": 5, "temperaturen": [] },
+    { "text": "Etwas Butter in einer Pfanne bei mittlerer Hitze erwärmen. Den Teig portionsweise hineingeben und backen, bis sich oben Bläschen bilden. Wenden und fertig backen.", "minuten": null, "temperaturen": [] },
+    { "text": "Fertige Pancakes im Ofen warm halten, bis alle gebacken sind.", "minuten": null, "temperaturen": [] }
+  ],
+  "notizen": "Schmeckt auch mit gefrorenen Blaubeeren. Nicht vorher auftauen.",
+  "pruefen": [],
+  "hinzugefuegt": "2026-12-20"
+}
