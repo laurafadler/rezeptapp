@@ -1,21 +1,34 @@
 // Start der App. Wählt anhand der Adresse die passende Ansicht:
 //   #/                 Startseite
 //   #/rezept/<id>      Rezeptseite
+//   #/einrichten       Zugangsschlüssel
+// Außerdem: Abgleich mit GitHub anstoßen, Meldungen zeigen, Service Worker anmelden.
 
+import { einrichtenAnsicht } from './ansichten/einrichten.js';
 import { element } from './ansichten/element.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
 import { startAnsicht } from './ansichten/start.js';
+import { gleicheAb, istEingerichtet, ladeFehlerhafte, ladeRezepte } from './daten.js';
 
 const inhalt = document.querySelector('#inhalt');
+const meldungen = document.querySelector('#meldungen');
+
+// ---------- Ansichten ----------
+
 let aufruf = 0;
+let gezeigteAdresse = null;
+
+const istEinrichten = () => location.hash === '#/einrichten';
 
 function waehleAnsicht() {
+  if (istEinrichten()) return einrichtenAnsicht(nachWechsel);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
   return treffer ? rezeptAnsicht(treffer[1]) : startAnsicht();
 }
 
 async function zeige() {
   const dieser = ++aufruf;
+  const adresse = location.hash;
   let ansicht;
   try {
     ansicht = await waehleAnsicht();
@@ -31,10 +44,16 @@ async function zeige() {
   // Inzwischen wurde schon eine andere Seite geöffnet
   if (dieser !== aufruf) return;
 
+  const neueSeite = adresse !== gezeigteAdresse;
+  const ersteSeite = gezeigteAdresse === null;
+  const position = window.scrollY;
+  gezeigteAdresse = adresse;
+
   document.title = ansicht.titel;
   inhalt.replaceChildren(...ansicht.inhalt);
-  window.scrollTo(0, 0);
-  if (dieser > 1) {
+  // Beim Aktualisieren derselben Seite an der gleichen Stelle bleiben
+  window.scrollTo(0, neueSeite ? 0 : position);
+  if (neueSeite && !ersteSeite) {
     // Damit Vorleseprogramme den Seitenwechsel bemerken
     const ueberschrift = inhalt.querySelector('h1');
     ueberschrift.tabIndex = -1;
@@ -42,5 +61,97 @@ async function zeige() {
   }
 }
 
+/** Nach dem Abgleich neu zeichnen, aber nie eine halbfertige Eingabe überschreiben. */
+function aktualisiere() {
+  if (!istEinrichten()) zeige();
+}
+
+// ---------- Abgleich ----------
+
+const PAUSE = 60_000;
+let letzterVersuch = 0;
+let abgleichFehler = null;
+let neueVersion = false;
+
+async function starteAbgleich() {
+  if (istEingerichtet()) {
+    letzterVersuch = Date.now();
+    try {
+      await gleicheAb(aktualisiere);
+      abgleichFehler = null;
+    } catch (fehler) {
+      if (fehler.art === 'abgebrochen') return;
+      if (!fehler.art) console.error(fehler);
+      abgleichFehler = fehler;
+    }
+    // „Rezepte werden geladen …“ ersetzen, wenn nichts gekommen ist
+    if ((await ladeRezepte().catch(() => [])).length === 0) aktualisiere();
+  } else {
+    abgleichFehler = null;
+  }
+  await zeigeMeldungen();
+}
+
+/** Der Schlüssel wurde gespeichert, ersetzt oder entfernt. */
+function nachWechsel() {
+  starteAbgleich();
+  location.hash = '#/';
+}
+
+async function zeigeMeldungen() {
+  const zeilen = [];
+  if (neueVersion) {
+    const laden = element('button', { type: 'button' }, 'Neu laden');
+    laden.addEventListener('click', () => location.reload());
+    zeilen.push(element('p', {}, 'Es gibt eine neue Version der App.', laden));
+  }
+  if (abgleichFehler?.art === 'offline') {
+    zeilen.push(element('p', {}, 'GitHub ist nicht erreichbar. Du siehst den zuletzt geladenen Stand.'));
+  } else if (abgleichFehler) {
+    const text = abgleichFehler.art ? abgleichFehler.message : 'Der Abgleich mit GitHub hat nicht geklappt.';
+    zeilen.push(element('p', {}, `${text} Schon geladene Rezepte bleiben lesbar.`,
+      ['schluessel', 'zugriff'].includes(abgleichFehler.art)
+        ? element('a', { href: '#/einrichten' }, 'Neuen Schlüssel eingeben')
+        : null));
+  }
+  const fehlerhaft = await ladeFehlerhafte().catch(() => []);
+  if (fehlerhaft.length > 0) {
+    zeilen.push(element('p', {}, `Nicht lesbar und deshalb ausgeblendet: ${fehlerhaft.join(', ')}`));
+  }
+  meldungen.replaceChildren(...zeilen);
+}
+
+// ---------- Service Worker ----------
+
+let anmeldung = null;
+
+async function meldeServiceWorkerAn() {
+  // In der lokalen Vorschau nicht, sonst zeigt sie Änderungen erst verspätet
+  if (!('serviceWorker' in navigator) || location.hostname === 'localhost') return;
+  const warSchonAktiv = navigator.serviceWorker.controller !== null;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!warSchonAktiv) return;
+    neueVersion = true;
+    zeigeMeldungen();
+  });
+  try {
+    anmeldung = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+  } catch (fehler) {
+    console.error(fehler);
+  }
+}
+
+// ---------- Start ----------
+
 window.addEventListener('hashchange', zeige);
+window.addEventListener('online', starteAbgleich);
+document.addEventListener('visibilitychange', () => {
+  // Eine installierte App bleibt oft tagelang im Hintergrund offen
+  if (document.visibilityState !== 'visible' || Date.now() - letzterVersuch < PAUSE) return;
+  starteAbgleich();
+  anmeldung?.update().catch(() => {});
+});
+
+starteAbgleich();
 zeige();
+meldeServiceWorkerAn();

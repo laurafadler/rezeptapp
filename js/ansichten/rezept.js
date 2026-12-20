@@ -1,11 +1,9 @@
 // Rezeptseite: Zutaten zum Abhaken, Schritte, Notizen und Quelle.
 
-import { bildAdresse, ladeEinheiten, ladeHaekchen, ladeRezept, speichereHaekchen } from '../daten.js';
+import { ladeBildAdresse, ladeEinheiten, ladeHaekchen, ladeRezept, speichereHaekchen } from '../daten.js';
 import { mengeText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
-import { element, rezeptBild } from './element.js';
-
-const zurueck = () => element('a', { className: 'zurueck', href: '#/' }, '‹ Alle Rezepte');
+import { element, rezeptBild, zurueckLink } from './element.js';
 
 function eckdaten(rezept) {
   const { menge, einheit } = rezept.portionen;
@@ -90,17 +88,17 @@ export async function rezeptAnsicht(id) {
   if (!rezept) {
     return {
       titel: 'Nicht gefunden',
-      inhalt: [zurueck(), element('h1', {}, 'Dieses Rezept gibt es nicht.')],
+      inhalt: [zurueckLink(), element('h1', {}, 'Dieses Rezept gibt es nicht.')],
     };
   }
   const tags = Object.values(rezept.tags).flat();
   return {
     titel: rezept.titel,
     inhalt: [
-      zurueck(),
+      zurueckLink(),
       element('article', { className: 'rezept' },
         element('header', {},
-          rezeptBild(bildAdresse(rezept)),
+          rezeptBild(ladeBildAdresse(rezept)),
           element('div', {},
             element('h1', {}, rezept.titel),
             rezept.beschreibung === '' ? null : element('p', {}, rezept.beschreibung),

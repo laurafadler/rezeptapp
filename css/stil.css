@@ -10,6 +10,7 @@
   --akzent: #a04419;
   --bild: #f1e8dd;
   --hinweis: #fff0cf;
+  --fehler: #a3211b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +23,7 @@
     --akzent: #f2a27c;
     --bild: #352f2a;
     --hinweis: #45371a;
+    --fehler: #ff9d94;
   }
 }
 
@@ -35,11 +37,26 @@ body {
   overflow-wrap: break-word;
 }
 
-main {
+main, #meldungen {
   max-width: 1100px;
   margin: 0 auto;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+  padding: 1rem max(1rem, env(safe-area-inset-right))
     max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+body { padding-top: env(safe-area-inset-top); }
+
+#meldungen { display: grid; gap: .5rem; padding-bottom: 0; }
+#meldungen:empty { display: none; }
+#meldungen p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin: 0;
+  padding: .6rem 1rem;
+  border-radius: .6rem;
+  background: var(--hinweis);
 }
 
 h1 { margin: 0 0 1rem; font-size: 1.75rem; line-height: 1.2; }
@@ -62,6 +79,9 @@ button {
   cursor: pointer;
 }
 
+button.wichtig { border-color: var(--akzent); background: var(--akzent); color: var(--grund); font-weight: 600; }
+button:disabled { opacity: .6; cursor: default; }
+
 .neben { color: var(--neben); }
 .status { padding: 2rem 0; color: var(--neben); }
 
@@ -75,6 +95,9 @@ button {
 .bild.platzhalter { object-fit: contain; padding: 12%; }
 
 /* Startseite */
+
+.kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.kopf a { padding: .6rem 0; }
 
 .karten {
   display: grid;
@@ -95,6 +118,26 @@ button {
 .karte h2 { margin: .85rem 1rem .15rem; }
 .karte p { margin: 0 1rem .9rem; }
 .karte:hover { border-color: var(--akzent); }
+
+/* Einrichten */
+
+.einrichten { display: grid; gap: 1.25rem; max-width: 36rem; }
+.einrichten h1, .einrichten p { margin: 0; }
+.einrichten section { display: grid; gap: .75rem; justify-items: start; }
+.einrichten form { display: grid; gap: .6rem; }
+.einrichten label { font-weight: 600; }
+.einrichten input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--neben);
+  border-radius: .6rem;
+  background: var(--flaeche);
+  color: inherit;
+  font: inherit;
+}
+.fehler { color: var(--fehler); }
+.fehler:empty { display: none; }
 
 /* Rezeptseite */
 

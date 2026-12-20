@@ -1,10 +1,295 @@
 // Einziger Zugriff auf Rezepte und Speicher. Die Oberfläche weiß nicht, woher die Daten kommen.
-// Zurzeit: die Beispielrezepte aus app/beispiele/. Ab Schritt 2: das private Repository.
+// Ohne Zugangsschlüssel: Beispielrezepte aus app/beispiele/.
+// Mit Zugangsschlüssel: privates GitHub-Repository, lokal gespeichert in IndexedDB.
+
+import { vergleiche } from './logik/abgleich.js';
+import { pruefeRezept } from './logik/pruefung.js';
 
 const BEISPIELE = new URL('../beispiele/', import.meta.url);
 const UMRECHNUNG = new URL('../daten/umrechnung.json', import.meta.url);
 
-let rezepte = null;
+const API = 'https://api.github.com';
+const REPOSITORY = 'rezepte';
+const ZWEIG = 'main';
+
+// Namen im localStorage
+const ZUGANG = 'rezeptapp:zugang';
+const ABGLEICH = 'rezeptapp:abgleich';
+const HAEKCHEN = 'haekchen:';
+
+const BILDTYPEN = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml',
+};
+
+// Welche Dateien des Repositorys in welchem lokalen Speicher landen
+const BEREICHE = [
+  { speicher: 'rezepte', muster: /^rezepte\/([^/]+\.json)$/ },
+  { speicher: 'bilder', muster: /^rezepte\/bilder\/([^/]+\.(?:jpe?g|png|webp|svg))$/ },
+];
+
+/**
+ * Fehler mit verständlicher Meldung. Enthält nie den Schlüssel.
+ * art: offline, schluessel, zugriff, github, speicher, eingabe oder abgebrochen
+ */
+export class DatenFehler extends Error {
+  constructor(art, meldung) {
+    super(meldung);
+    this.art = art;
+  }
+}
+
+// ---------- Zugang ----------
+
+function liesZugang() {
+  try {
+    return JSON.parse(localStorage.getItem(ZUGANG));
+  } catch {
+    return null;
+  }
+}
+
+export function istEingerichtet() {
+  return liesZugang() !== null;
+}
+
+/** Zeitpunkt des letzten vollständigen Abgleichs oder null. */
+export function letzterAbgleich() {
+  try {
+    const zeit = localStorage.getItem(ABGLEICH);
+    return zeit === null ? null : new Date(zeit);
+  } catch {
+    return null;
+  }
+}
+
+/** Prüft den Schlüssel bei GitHub und merkt ihn sich erst, wenn er funktioniert. */
+export async function richteEin(eingabe) {
+  const schluessel = eingabe.trim();
+  if (!/^github_pat_[A-Za-z0-9_]+$/.test(schluessel)) {
+    throw new DatenFehler('eingabe',
+      'Das ist kein passender Schlüssel. Er muss mit „github_pat_“ beginnen und darf keine Leerzeichen enthalten.');
+  }
+  const { login: besitzer } = await frageGithub('/user', schluessel);
+  await ladeDateiliste({ schluessel, besitzer });
+
+  if (liesZugang()?.besitzer !== besitzer) await leereSpeicher();
+  brichAbgleichAb();
+  try {
+    localStorage.setItem(ZUGANG, JSON.stringify({ schluessel, besitzer }));
+  } catch {
+    throw new DatenFehler('speicher',
+      'Der Schlüssel lässt sich auf diesem Gerät nicht speichern. Ist der private Modus eingeschaltet?');
+  }
+  vergissGeladenes();
+  // Bitte an den Browser, die Rezepte bei Platzmangel nicht zu löschen
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+/** Entfernt den Schlüssel und alle geladenen Rezepte von diesem Gerät. */
+export async function entferneZugang() {
+  brichAbgleichAb();
+  localStorage.removeItem(ZUGANG);
+  localStorage.removeItem(ABGLEICH);
+  for (const name of Object.keys(localStorage)) {
+    if (name.startsWith(HAEKCHEN)) localStorage.removeItem(name);
+  }
+  vergissGeladenes();
+  await leereSpeicher();
+}
+
+// ---------- GitHub ----------
+
+async function frageGithub(pfad, schluessel, { roh = false } = {}) {
+  let antwort;
+  try {
+    antwort = await fetch(API + pfad, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        Accept: roh ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+        Authorization: `Bearer ${schluessel}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    });
+    if (antwort.ok) return roh ? await antwort.arrayBuffer() : await antwort.json();
+  } catch {
+    throw new DatenFehler('offline', 'GitHub ist gerade nicht erreichbar. Besteht eine Internetverbindung?');
+  }
+  if (antwort.status === 401) {
+    throw new DatenFehler('schluessel', 'Der Zugangsschlüssel ist falsch, abgelaufen oder gesperrt.');
+  }
+  if (antwort.status === 429 || antwort.headers.get('x-ratelimit-remaining') === '0') {
+    throw new DatenFehler('github', 'Zu viele Anfragen an GitHub. Bitte in einer Stunde noch einmal versuchen.');
+  }
+  if (antwort.status === 403 || antwort.status === 404) {
+    throw new DatenFehler('zugriff',
+      `Der Zugangsschlüssel darf das Repository „${REPOSITORY}“ nicht lesen. Er braucht dafür die Berechtigung „Contents“.`);
+  }
+  throw new DatenFehler('github', `GitHub meldet einen Fehler (${antwort.status}). Bitte später noch einmal versuchen.`);
+}
+
+async function ladeDateiliste({ schluessel, besitzer }) {
+  const antwort = await frageGithub(
+    `/repos/${besitzer}/${REPOSITORY}/git/trees/${ZWEIG}?recursive=1`, schluessel);
+  // Eine abgeschnittene Liste würde vorhandene Rezepte als gelöscht erscheinen lassen
+  if (antwort.truncated) throw new DatenFehler('github', 'Die Dateiliste von GitHub ist unvollständig.');
+  return antwort.tree.filter((eintrag) => eintrag.type === 'blob');
+}
+
+// ---------- Lokaler Speicher (IndexedDB) ----------
+// Beide Speicher nutzen den Schlüssel [datei, sha]. So lassen sich die Prüfsummen lesen,
+// ohne die Bilder selbst zu laden.
+
+let datenbank = null;
+
+function oeffneDatenbank() {
+  datenbank ??= new Promise((fertig, fehler) => {
+    const anfrage = indexedDB.open('rezeptapp', 1);
+    anfrage.onupgradeneeded = () => {
+      for (const { speicher } of BEREICHE) {
+        anfrage.result.createObjectStore(speicher, { keyPath: ['datei', 'sha'] });
+      }
+    };
+    anfrage.onsuccess = () => {
+      anfrage.result.onclose = () => { datenbank = null; };
+      fertig(anfrage.result);
+    };
+    anfrage.onerror = () => fehler(anfrage.error);
+  });
+  return datenbank;
+}
+
+async function imSpeicher(speicher, modus, arbeit) {
+  try {
+    const verbindung = await oeffneDatenbank();
+    return await new Promise((fertig, fehler) => {
+      const vorgang = verbindung.transaction(speicher, modus);
+      const anfrage = arbeit(vorgang.objectStore(speicher));
+      vorgang.oncomplete = () => fertig(anfrage?.result);
+      vorgang.onabort = () => fehler(vorgang.error);
+    });
+  } catch (ursache) {
+    if (ursache instanceof DatenFehler) throw ursache;
+    console.error(ursache);
+    datenbank = null;
+    throw new DatenFehler('speicher',
+      'Der Speicher auf diesem Gerät ist nicht verfügbar. Vielleicht ist er voll oder der private Modus ist eingeschaltet.');
+  }
+}
+
+const alleStaende = (datei) => IDBKeyRange.bound([datei], [datei, []]);
+
+async function leereSpeicher() {
+  for (const { speicher } of BEREICHE) {
+    await imSpeicher(speicher, 'readwrite', (ablage) => ablage.clear());
+  }
+}
+
+// ---------- Abgleich ----------
+
+let runde = 0;
+let laufend = null;
+
+function brichAbgleichAb() {
+  runde += 1;
+  laufend = null;
+}
+
+export function laeuftAbgleich() {
+  return laufend !== null;
+}
+
+/**
+ * Gleicht den lokalen Stand mit GitHub ab. beiAenderung wird aufgerufen, sobald neue Daten
+ * bereitliegen: einmal nach den Rezepten und einmal nach den Bildern.
+ */
+export function gleicheAb(beiAenderung) {
+  if (laufend) return laufend;
+  const dieser = fuehreAbgleichDurch(beiAenderung).finally(() => {
+    if (laufend === dieser) laufend = null;
+  });
+  laufend = dieser;
+  return dieser;
+}
+
+async function fuehreAbgleichDurch(beiAenderung) {
+  const zugang = liesZugang();
+  if (!zugang) return;
+  const meineRunde = runde;
+  // Wurde der Schlüssel inzwischen entfernt oder ersetzt, darf nichts mehr gespeichert werden
+  const pruefeRunde = () => {
+    if (runde !== meineRunde) throw new DatenFehler('abgebrochen', 'Der Abgleich wurde abgebrochen.');
+  };
+
+  const dateiliste = await ladeDateiliste(zugang);
+
+  for (const { speicher, muster } of BEREICHE) {
+    const quelle = new Map();
+    for (const { path, sha } of dateiliste) {
+      const treffer = path.match(muster);
+      if (treffer) quelle.set(treffer[1], sha);
+    }
+    const lokal = new Map(await imSpeicher(speicher, 'readonly', (ablage) => ablage.getAllKeys()));
+    const { laden, loeschen } = vergleiche(quelle, lokal);
+    const geaendert = [];
+
+    const ersetze = async (datei, neu) => {
+      await imSpeicher(speicher, 'readwrite', (ablage) => {
+        pruefeRunde();
+        ablage.delete(alleStaende(datei));
+        if (neu) ablage.put(neu);
+      });
+      geaendert.push(datei);
+    };
+
+    try {
+      for (const datei of loeschen) await ersetze(datei, null);
+      await mehrereGleichzeitig(laden, async (datei) => {
+        const sha = quelle.get(datei);
+        const daten = await frageGithub(
+          `/repos/${zugang.besitzer}/${REPOSITORY}/git/blobs/${sha}`, zugang.schluessel, { roh: true });
+        await ersetze(datei, { datei, sha, inhalt: speicher === 'rezepte' ? liesJson(daten) : daten });
+      });
+    } finally {
+      // Auch nach einem Abbruch das zeigen, was schon angekommen ist
+      if (geaendert.length > 0 && runde === meineRunde) {
+        if (speicher === 'rezepte') bestand = null;
+        else geaendert.forEach(vergissBild);
+        beiAenderung();
+      }
+    }
+  }
+
+  pruefeRunde();
+  localStorage.setItem(ABGLEICH, new Date().toISOString());
+}
+
+/** null, wenn die Datei kein gültiges JSON ist. Die Prüfung meldet sie dann als fehlerhaft. */
+function liesJson(daten) {
+  try {
+    return JSON.parse(new TextDecoder().decode(daten));
+  } catch {
+    return null;
+  }
+}
+
+async function mehrereGleichzeitig(aufgaben, arbeit) {
+  const offen = [...aufgaben];
+  const arbeiter = Array.from({ length: 6 }, async () => {
+    try {
+      while (offen.length > 0) await arbeit(offen.shift());
+    } catch (fehler) {
+      offen.length = 0;
+      throw fehler;
+    }
+  });
+  const fehlgeschlagen = (await Promise.allSettled(arbeiter)).find(({ status }) => status === 'rejected');
+  if (fehlgeschlagen) throw fehlgeschlagen.reason;
+}
+
+// ---------- Rezepte ----------
+
+let bestand = null;
 let einheiten = null;
 
 async function ladeJson(adresse) {
@@ -13,14 +298,42 @@ async function ladeJson(adresse) {
   return antwort.json();
 }
 
-/** Alle Rezepte, nach Titel sortiert. Wird pro Seitenaufruf nur einmal geladen. */
-export async function ladeRezepte() {
-  if (!rezepte) {
-    const ids = await ladeJson(new URL('index.json', BEISPIELE));
-    const geladen = await Promise.all(ids.map((id) => ladeJson(new URL(`${id}.json`, BEISPIELE))));
-    rezepte = geladen.sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
+/** Lädt nur einmal und merkt sich das Ergebnis, bis ein Abgleich etwas ändert. */
+function ladeBestand() {
+  if (!bestand) {
+    const dieser = istEingerichtet() ? leseGespeicherte() : leseBeispiele();
+    bestand = dieser;
+    dieser.catch(() => {
+      if (bestand === dieser) bestand = null;
+    });
   }
-  return rezepte;
+  return bestand;
+}
+
+const nachTitel = (a, b) => a.titel.localeCompare(b.titel, 'de');
+
+async function leseBeispiele() {
+  const ids = await ladeJson(new URL('index.json', BEISPIELE));
+  const rezepte = await Promise.all(ids.map((id) => ladeJson(new URL(`${id}.json`, BEISPIELE))));
+  return { rezepte: rezepte.sort(nachTitel), fehlerhaft: [] };
+}
+
+async function leseGespeicherte() {
+  const [eintraege, erlaubt] = await Promise.all([
+    imSpeicher('rezepte', 'readonly', (ablage) => ablage.getAll()),
+    ladeEinheiten(),
+  ]);
+  const istGueltig = ({ datei, inhalt }) =>
+    pruefeRezept(inhalt, { einheiten: erlaubt }).length === 0 && datei === `${inhalt.id}.json`;
+  return {
+    rezepte: eintraege.filter(istGueltig).map(({ inhalt }) => inhalt).sort(nachTitel),
+    fehlerhaft: eintraege.filter((eintrag) => !istGueltig(eintrag)).map(({ datei }) => datei),
+  };
+}
+
+/** Alle Rezepte, nach Titel sortiert. */
+export async function ladeRezepte() {
+  return (await ladeBestand()).rezepte;
 }
 
 /** Ein Rezept oder undefined, wenn es die id nicht gibt. */
@@ -28,24 +341,54 @@ export async function ladeRezept(id) {
   return (await ladeRezepte()).find((rezept) => rezept.id === id);
 }
 
+/** Namen der Dateien, die nicht dem Rezeptformat entsprechen und deshalb fehlen. */
+export async function ladeFehlerhafte() {
+  return (await ladeBestand()).fehlerhaft;
+}
+
 export async function ladeEinheiten() {
   einheiten ??= (await ladeJson(UMRECHNUNG)).einheiten;
   return einheiten;
 }
 
-/** Adresse des Rezeptbilds oder null, wenn es keins gibt. */
-export function bildAdresse(rezept) {
-  return rezept.bild === null ? null : new URL(`bilder/${rezept.bild}`, BEISPIELE).href;
+// ---------- Bilder ----------
+
+const bildAdressen = new Map();
+
+/** Adresse des Rezeptbilds oder null, wenn es keins gibt oder es noch nicht geladen ist. */
+export async function ladeBildAdresse({ bild }) {
+  if (bild === null) return null;
+  if (!istEingerichtet()) return new URL(`bilder/${bild}`, BEISPIELE).href;
+  if (!bildAdressen.has(bild)) bildAdressen.set(bild, leseBild(bild));
+  return bildAdressen.get(bild);
 }
 
-// Häkchen an den Zutaten: nur auf diesem Gerät. Ist der Speicher gesperrt, gelten sie
-// nur, solange die Rezeptseite offen ist.
+async function leseBild(datei) {
+  try {
+    const eintrag = await imSpeicher('bilder', 'readonly', (ablage) => ablage.get(alleStaende(datei)));
+    if (!eintrag) return null;
+    return URL.createObjectURL(new Blob([eintrag.inhalt], { type: BILDTYPEN[datei.split('.').at(-1)] }));
+  } catch {
+    return null;
+  }
+}
 
-const haekchenSchluessel = (id) => `haekchen:${id}`;
+function vergissBild(datei) {
+  bildAdressen.get(datei)?.then((adresse) => adresse && URL.revokeObjectURL(adresse));
+  bildAdressen.delete(datei);
+}
+
+function vergissGeladenes() {
+  bestand = null;
+  [...bildAdressen.keys()].forEach(vergissBild);
+}
+
+// ---------- Häkchen ----------
+// Nur auf diesem Gerät. Ist der Speicher gesperrt, gelten sie nur, solange die Rezeptseite offen ist.
 
 export function ladeHaekchen(id) {
   try {
-    return new Set(JSON.parse(localStorage.getItem(haekchenSchluessel(id))) ?? []);
+    return new Set(JSON.parse(localStorage.getItem(HAEKCHEN + id)) ?? []);
   } catch {
     return new Set();
   }
@@ -53,8 +396,8 @@ export function ladeHaekchen(id) {
 
 export function speichereHaekchen(id, haekchen) {
   try {
-    if (haekchen.size === 0) localStorage.removeItem(haekchenSchluessel(id));
-    else localStorage.setItem(haekchenSchluessel(id), JSON.stringify([...haekchen]));
+    if (haekchen.size === 0) localStorage.removeItem(HAEKCHEN + id);
+    else localStorage.setItem(HAEKCHEN + id, JSON.stringify([...haekchen]));
   } catch {
     // Ohne Speicher geht nur das Merken verloren, die Seite funktioniert weiter.
   }

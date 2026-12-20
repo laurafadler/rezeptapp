@@ -8,7 +8,12 @@ export function element(name, eigenschaften = {}, ...kinder) {
   return knoten;
 }
 
-/** Rezeptbild oder Platzhalter. Das Bild ist Schmuck, der Titel steht immer daneben. */
+export const zurueckLink = () => element('a', { className: 'zurueck', href: '#/' }, '‹ Alle Rezepte');
+
+/**
+ * Rezeptbild oder Platzhalter. Das Bild ist Schmuck, der Titel steht immer daneben.
+ * adresse ist ein Promise (Ergebnis, das später kommt), die Fläche ist sofort da.
+ */
 export function rezeptBild(adresse) {
   const bild = element('img', { className: 'bild', alt: '' });
   const platzhalter = () => {
@@ -17,7 +22,9 @@ export function rezeptBild(adresse) {
     bild.src = 'icons/topf.svg';
   };
   bild.onerror = platzhalter;
-  if (adresse === null) platzhalter();
-  else bild.src = adresse;
+  adresse.then((url) => {
+    if (url === null) platzhalter();
+    else bild.src = url;
+  });
   return bild;
 }

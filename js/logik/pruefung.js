@@ -33,6 +33,7 @@ function istDatum(wert) {
 /**
  * Gibt eine Liste verständlicher Fehlermeldungen zurück. Leere Liste = alles in Ordnung.
  * einheiten: Objekt aus app/daten/umrechnung.json, zutaten: Objekt aus daten/zutaten.json.
+ * Ohne zutaten wird nicht geprüft, ob die Zutatennamen bekannt sind.
  */
 export function pruefeRezept(rezept, { einheiten, zutaten }) {
   const fehler = [];
@@ -113,7 +114,7 @@ export function pruefeRezept(rezept, { einheiten, zutaten }) {
       verlange(einheit === null || (istText(einheit) && Object.hasOwn(einheiten, einheit)),
         `${ort}: Einheit „${einheit}“ steht nicht in umrechnung.json`);
       verlange(einheit === null || menge !== null, `${ort}: Einheit ohne Menge`);
-      verlange(istText(zutat.zutat) && Object.hasOwn(zutaten, zutat.zutat),
+      verlange(istText(zutat.zutat) && (!zutaten || Object.hasOwn(zutaten, zutat.zutat)),
         `${ort}: „${zutat.zutat}“ steht nicht in zutaten.json`);
     });
   }
