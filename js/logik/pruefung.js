@@ -13,6 +13,9 @@ const FELDER = {
   temperatur: ['original', 'wert', 'einheit', 'art'],
 };
 
+// Dürfen fehlen. „geschaetzt: true“ heißt: Die Angabe steht nicht in der Quelle, sondern wurde geschätzt.
+const OPTIONAL = { portionen: ['geschaetzt'], zeit: ['geschaetzt'], zutat: ['geschaetzt'], schritt: ['geschaetzt'] };
+
 const istObjekt = (wert) => typeof wert === 'object' && wert !== null && !Array.isArray(wert);
 const istText = (wert) => typeof wert === 'string';
 const istGefuellt = (wert) => istText(wert) && wert.trim() !== '';
@@ -50,8 +53,12 @@ export function pruefeRezept(rezept, { einheiten, zutaten }) {
     for (const feld of FELDER[art]) {
       verlange(Object.hasOwn(objekt, feld), `${ort}: Feld „${feld}“ fehlt`);
     }
+    const optional = OPTIONAL[art] ?? [];
     for (const feld of Object.keys(objekt)) {
-      verlange(FELDER[art].includes(feld), `${ort}: unbekanntes Feld „${feld}“`);
+      verlange(FELDER[art].includes(feld) || optional.includes(feld), `${ort}: unbekanntes Feld „${feld}“`);
+    }
+    if (optional.includes('geschaetzt') && Object.hasOwn(objekt, 'geschaetzt')) {
+      verlange(objekt.geschaetzt === true, `${ort}: geschaetzt darf nur true sein oder fehlen`);
     }
     return true;
   };

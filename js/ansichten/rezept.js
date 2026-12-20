@@ -5,15 +5,20 @@ import { mengeText, schrittText, zeitText, zutatenGruppen } from '../logik/anzei
 import { istSichererLink } from '../logik/pruefung.js';
 import { element, rezeptBild, zurueckLink } from './element.js';
 
+// Geschätzte Angaben stehen nicht in der Quelle. Sie bekommen „ca.“ und ein Schild.
+const geschaetztSchild = (angabe) => (angabe?.geschaetzt ? element('small', { className: 'geschaetzt' }, 'geschätzt') : null);
+const ca = (angabe, text) => (angabe?.geschaetzt && text !== '' ? `ca. ${text}` : text);
+
 function eckdaten(rezept) {
-  const { menge, einheit } = rezept.portionen;
-  const { aktiv, gesamt } = rezept.zeit;
+  const { portionen, zeit } = rezept;
+  const { aktiv, gesamt } = zeit;
   const teile = [
-    menge === null ? '' : `${menge.toLocaleString('de-DE')} ${einheit}`,
-    gesamt === null ? '' : `${zeitText(gesamt)} gesamt`,
-    aktiv === null || aktiv === gesamt ? '' : `${zeitText(aktiv)} aktiv`,
+    portionen.menge === null ? '' : ca(portionen, `${portionen.menge.toLocaleString('de-DE')} ${portionen.einheit}`),
+    gesamt === null ? '' : ca(zeit, `${zeitText(gesamt)} gesamt`),
+    aktiv === null || aktiv === gesamt ? '' : ca(zeit, `${zeitText(aktiv)} aktiv`),
   ];
-  return element('p', { className: 'neben' }, teile.filter(Boolean).join(' · '));
+  return element('p', { className: 'neben' }, teile.filter(Boolean).join(' · '),
+    geschaetztSchild(portionen) ?? geschaetztSchild(zeit));
 }
 
 function zutatenBereich(rezept, einheiten) {
@@ -32,10 +37,11 @@ function zutatenBereich(rezept, einheiten) {
       loeschen.hidden = haekchen.size === 0;
     });
     felder.push(feld);
-    const menge = mengeText(zutat, einheiten);
+    const menge = ca(zutat, mengeText(zutat, einheiten));
     return element('li', {},
       element('label', {}, feld,
-        element('span', {}, menge === '' ? null : element('strong', {}, menge), menge === '' ? null : ' ', zutat.name)));
+        element('span', {}, menge === '' ? null : element('strong', {}, menge), menge === '' ? null : ' ', zutat.name,
+          geschaetztSchild(zutat))));
   };
 
   loeschen.addEventListener('click', () => {
@@ -58,7 +64,7 @@ function zutatenBereich(rezept, einheiten) {
 function schritteBereich(rezept) {
   return element('section', { className: 'schritte' },
     element('h2', {}, 'Zubereitung'),
-    element('ol', {}, ...rezept.schritte.map((schritt) => element('li', {}, schrittText(schritt)))));
+    element('ol', {}, ...rezept.schritte.map((schritt) => element('li', {}, schrittText(schritt), geschaetztSchild(schritt)))));
 }
 
 function hinweisBereich(rezept) {
