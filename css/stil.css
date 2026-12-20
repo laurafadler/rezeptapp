@@ -97,6 +97,7 @@ button:disabled { opacity: .6; cursor: default; }
 /* Startseite */
 
 .kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.kopf nav { display: flex; gap: 1.25rem; }
 .kopf a { padding: .6rem 0; }
 
 .karten {
@@ -126,7 +127,9 @@ button:disabled { opacity: .6; cursor: default; }
 .einrichten section { display: grid; gap: .75rem; justify-items: start; }
 .einrichten form { display: grid; gap: .6rem; }
 .einrichten label { font-weight: 600; }
-.einrichten input {
+.einrichten textarea { min-height: 8rem; resize: vertical; }
+.einrichten input[type="file"] { padding: .6rem; }
+.einrichten input, .einrichten textarea {
   width: 100%;
   min-height: 2.75rem;
   padding: .5rem .75rem;
@@ -137,6 +140,8 @@ button:disabled { opacity: .6; cursor: default; }
   font: inherit;
 }
 .fehler { color: var(--fehler); }
+.erfolg { padding: .6rem 1rem; border-radius: .6rem; background: var(--hinweis); }
+.erfolg:empty { display: none; }
 .fehler:empty { display: none; }
 
 /* Rezeptseite */

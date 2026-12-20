@@ -3,6 +3,7 @@
     "g": { "name": "g", "mehrzahl": "g" },
     "kg": { "name": "kg", "mehrzahl": "kg" },
     "ml": { "name": "ml", "mehrzahl": "ml" },
+    "cl": { "name": "cl", "mehrzahl": "cl" },
     "l": { "name": "l", "mehrzahl": "l" },
     "el": { "name": "EL", "mehrzahl": "EL" },
     "el-au": { "name": "EL (Australien)", "mehrzahl": "EL (Australien)" },

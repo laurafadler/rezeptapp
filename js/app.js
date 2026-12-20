@@ -2,8 +2,10 @@
 //   #/                 Startseite
 //   #/rezept/<id>      Rezeptseite
 //   #/einrichten       Zugangsschlüssel
+//   #/ablegen          Links, Text und Screenshots für später
 // Außerdem: Abgleich mit GitHub anstoßen, Meldungen zeigen, Service Worker anmelden.
 
+import { ablegenAnsicht } from './ansichten/ablegen.js';
 import { einrichtenAnsicht } from './ansichten/einrichten.js';
 import { element } from './ansichten/element.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
@@ -18,10 +20,12 @@ const meldungen = document.querySelector('#meldungen');
 let aufruf = 0;
 let gezeigteAdresse = null;
 
-const istEinrichten = () => location.hash === '#/einrichten';
+// Seiten mit Eingabefeldern zeichnet der Abgleich nicht neu
+const hatEingabe = () => ['#/einrichten', '#/ablegen'].includes(location.hash);
 
 function waehleAnsicht() {
-  if (istEinrichten()) return einrichtenAnsicht(nachWechsel);
+  if (location.hash === '#/einrichten') return einrichtenAnsicht(nachWechsel);
+  if (location.hash === '#/ablegen') return ablegenAnsicht();
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
   return treffer ? rezeptAnsicht(treffer[1]) : startAnsicht();
 }
@@ -63,7 +67,7 @@ async function zeige() {
 
 /** Nach dem Abgleich neu zeichnen, aber nie eine halbfertige Eingabe überschreiben. */
 function aktualisiere() {
-  if (!istEinrichten()) zeige();
+  if (!hatEingabe()) zeige();
 }
 
 // ---------- Abgleich ----------

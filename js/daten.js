@@ -11,11 +11,13 @@ const UMRECHNUNG = new URL('../daten/umrechnung.json', import.meta.url);
 const API = 'https://api.github.com';
 const REPOSITORY = 'rezepte';
 const ZWEIG = 'main';
+const ABLAGE = 'eingang/handy';
 
 // Namen im localStorage
 const ZUGANG = 'rezeptapp:zugang';
 const ABGLEICH = 'rezeptapp:abgleich';
 const HAEKCHEN = 'haekchen:';
+const ENTWURF = 'rezeptapp:ablage-entwurf';
 
 const BILDTYPEN = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml',
@@ -90,6 +92,7 @@ export async function entferneZugang() {
   brichAbgleichAb();
   localStorage.removeItem(ZUGANG);
   localStorage.removeItem(ABGLEICH);
+  localStorage.removeItem(ENTWURF);
   for (const name of Object.keys(localStorage)) {
     if (name.startsWith(HAEKCHEN)) localStorage.removeItem(name);
   }
@@ -99,17 +102,22 @@ export async function entferneZugang() {
 
 // ---------- GitHub ----------
 
-async function frageGithub(pfad, schluessel, { roh = false } = {}) {
+async function frageGithub(pfad, schluessel, { roh = false, methode = 'GET', inhalt } = {}) {
+  const schreiben = methode !== 'GET';
   let antwort;
   try {
     antwort = await fetch(API + pfad, {
+      method: methode,
       cache: 'no-store',
-      signal: AbortSignal.timeout(30_000),
+      // Bilder hochladen dauert über das Handynetz länger
+      signal: AbortSignal.timeout(schreiben ? 120_000 : 30_000),
       headers: {
         Accept: roh ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
         Authorization: `Bearer ${schluessel}`,
         'X-GitHub-Api-Version': '2022-11-28',
+        ...(inhalt ? { 'Content-Type': 'application/json' } : {}),
       },
+      body: inhalt ? JSON.stringify(inhalt) : undefined,
     });
     if (antwort.ok) return roh ? await antwort.arrayBuffer() : await antwort.json();
   } catch {
@@ -120,6 +128,10 @@ async function frageGithub(pfad, schluessel, { roh = false } = {}) {
   }
   if (antwort.status === 429 || antwort.headers.get('x-ratelimit-remaining') === '0') {
     throw new DatenFehler('github', 'Zu viele Anfragen an GitHub. Bitte in einer Stunde noch einmal versuchen.');
+  }
+  if (schreiben && (antwort.status === 403 || antwort.status === 404)) {
+    throw new DatenFehler('schreibrecht',
+      'Der Zugangsschlüssel darf nur lesen. Stelle bei GitHub für diesen Schlüssel „Contents“ auf „Read and write“.');
   }
   if (antwort.status === 403 || antwort.status === 404) {
     throw new DatenFehler('zugriff',
@@ -381,6 +393,70 @@ function vergissBild(datei) {
 function vergissGeladenes() {
   bestand = null;
   [...bildAdressen.keys()].forEach(vergissBild);
+}
+
+// ---------- Für später ablegen ----------
+// Links, Texte und Screenshots landen in eingang/handy/<Zeitpunkt>/ im privaten Repository.
+// Beim nächsten „importiere“ verarbeitet Claude sie.
+
+const BILDENDUNGEN = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif' };
+
+function alsBase64(bytes) {
+  let zeichen = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) zeichen += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(zeichen);
+}
+
+/**
+ * Beginnt eine neue Ablage. Gibt eine Funktion zurück, die Text und Bilder speichert.
+ * Bricht das Speichern ab, lädt der nächste Versuch nur noch, was fehlt.
+ */
+export function neueAblage() {
+  const jetzt = new Date();
+  const zahl = (wert) => String(wert).padStart(2, '0');
+  const ordner = `${jetzt.getFullYear()}-${zahl(jetzt.getMonth() + 1)}-${zahl(jetzt.getDate())}-`
+    + `${zahl(jetzt.getHours())}${zahl(jetzt.getMinutes())}${zahl(jetzt.getSeconds())}-`
+    + Math.random().toString(36).slice(2, 6);
+  const gespeichert = new Set();
+
+  return async function speichere({ text, bilder }) {
+    const zugang = liesZugang();
+    if (!zugang) throw new DatenFehler('eingabe', 'Zum Ablegen muss das Gerät eingerichtet sein.');
+    const teile = [];
+    if (text.trim() !== '') teile.push({ name: 'text.txt', lies: async () => new TextEncoder().encode(`${text.trim()}\n`) });
+    bilder.forEach((bild, i) => teile.push({
+      name: `bild-${i + 1}.${BILDENDUNGEN[bild.type] ?? 'bild'}`,
+      lies: async () => new Uint8Array(await bild.arrayBuffer()),
+    }));
+    if (teile.length === 0) throw new DatenFehler('eingabe', 'Bitte einen Link, Text oder Screenshot angeben.');
+
+    for (const teil of teile) {
+      if (gespeichert.has(teil.name)) continue;
+      await frageGithub(`/repos/${zugang.besitzer}/${REPOSITORY}/contents/${ABLAGE}/${ordner}/${teil.name}`, zugang.schluessel, {
+        methode: 'PUT',
+        inhalt: { message: 'Für später abgelegt', content: alsBase64(await teil.lies()), branch: ZWEIG },
+      });
+      gespeichert.add(teil.name);
+    }
+  };
+}
+
+/** Halb getippter Text bleibt erhalten, auch wenn die App geschlossen wird. */
+export function ladeEntwurf() {
+  try {
+    return localStorage.getItem(ENTWURF) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function speichereEntwurf(text) {
+  try {
+    if (text === '') localStorage.removeItem(ENTWURF);
+    else localStorage.setItem(ENTWURF, text);
+  } catch {
+    // Ohne Speicher bleibt der Text nur, solange die Seite offen ist.
+  }
 }
 
 // ---------- Häkchen ----------

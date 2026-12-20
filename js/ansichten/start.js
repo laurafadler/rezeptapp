@@ -19,7 +19,9 @@ export async function startAnsicht() {
     inhalt: [
       element('header', { className: 'kopf' },
         element('h1', {}, 'Rezepte'),
-        element('a', { href: '#/einrichten' }, 'Einrichten')),
+        element('nav', {},
+          istEingerichtet() ? element('a', { href: '#/ablegen' }, 'Ablegen') : null,
+          element('a', { href: '#/einrichten' }, 'Einrichten'))),
       istEingerichtet()
         ? ''
         : element('p', { className: 'neben' },
