@@ -61,13 +61,13 @@ function ablegenBereich() {
 function entfernenBereich(beiWechsel) {
   const knopf = element('button', { type: 'button' }, 'Schlüssel und Rezepte entfernen');
   knopf.addEventListener('click', async () => {
-    if (!confirm('Den Schlüssel und alle geladenen Rezepte von diesem Gerät entfernen? Auf GitHub bleibt alles erhalten.')) return;
+    if (!confirm('Den Schlüssel, alle geladenen Rezepte und die Favoriten von diesem Gerät entfernen? Die Rezepte auf GitHub bleiben erhalten.')) return;
     await entferneZugang();
     beiWechsel();
   });
   return element('section', {},
     element('h2', {}, 'Von diesem Gerät entfernen'),
-    element('p', {}, 'Auf GitHub wird dabei nichts gelöscht.'),
+    element('p', {}, 'Auf GitHub wird dabei nichts gelöscht. Deine Favoriten gibt es bisher nur auf diesem Gerät, sie gehen verloren.'),
     knopf);
 }
 

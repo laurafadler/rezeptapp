@@ -33,6 +33,7 @@ export function passtZurSuche(text, woerter) {
 }
 
 export const FILTER_ARTEN = [
+  { art: 'favorit', name: 'Favoriten' },
   { art: 'gericht', name: 'Gericht' },
   { art: 'anlass', name: 'Anlass' },
   { art: 'ernaehrung', name: 'Ernährung' },
@@ -52,6 +53,7 @@ export function tagsVon(rezept, art) {
 
 /** Die Werte eines Rezepts für eine Filterart, z. B. ['Snack', 'Vorspeise']. */
 function werteVon(rezept, art) {
+  if (art === 'favorit') return rezept.favorit ? ['ja'] : [];
   if (art !== 'zeit') return tagsVon(rezept, art);
   const gesamt = rezept.zeit.gesamt;
   return gesamt === null ? [] : ZEITEN.filter(({ minuten }) => gesamt <= minuten).map(({ wert }) => wert);
@@ -75,9 +77,10 @@ export function filterKnoepfe(rezepte, auswahl) {
     const passend = rezepte.filter((rezept) => passtZumFilter(rezept, auswahl, art));
     const werte = art === 'zeit'
       ? ZEITEN.map(({ wert, name: text }) => ({ wert, name: text }))
-      : [...new Set(rezepte.flatMap((rezept) => tagsVon(rezept, art)))]
+      // Gewählte immer zeigen, sonst ließen sie sich nach einer Suche nicht mehr abwählen
+      : [...new Set([...(auswahl[art] ?? []), ...rezepte.flatMap((rezept) => werteVon(rezept, art))])]
         .sort((a, b) => a.localeCompare(b, 'de'))
-        .map((wert) => ({ wert, name: wert }));
+        .map((wert) => ({ wert, name: art === 'favorit' ? '❤️ Nur Favoriten' : wert }));
     const knoepfe = werte.map(({ wert, name: text }) => ({
       wert,
       name: text,

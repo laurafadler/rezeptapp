@@ -10,7 +10,10 @@ const titelText = ({ name, symbol }) => (symbol ? `${symbol} ${name}` : name);
 
 async function ladeAlle() {
   const [rezepte, definitionen, zutaten] = await Promise.all([ladeRezepte(), ladeSammlungen(), ladeZutaten()]);
-  return bildeSammlungen(rezepte, definitionen, zutaten);
+  const favoriten = {
+    name: 'Favoriten', symbol: '❤️', rezepte: rezepte.filter(({ favorit }) => favorit).map(({ id }) => id),
+  };
+  return bildeSammlungen(rezepte, [favoriten, ...definitionen], zutaten);
 }
 
 function sammlungsKarte(sammlung) {

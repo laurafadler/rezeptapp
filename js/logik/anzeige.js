@@ -30,6 +30,15 @@ export function zeitText(minuten) {
 
 const gradText = ({ wert, einheit }) => `${zahlText(wert)}${GESCHUETZTES_LEERZEICHEN}°${einheit}`;
 
+/** Restzeit eines Timers, z. B. „11:32“ oder „1:05:00“. Rundet auf, damit 0:00 erst beim Klingeln erscheint. */
+export function restText(millisekunden) {
+  const sekunden = Math.max(0, Math.ceil(millisekunden / 1000));
+  const zwei = (zahl) => String(zahl).padStart(2, '0');
+  const stunden = Math.floor(sekunden / 3600);
+  const minuten = Math.floor(sekunden / 60) % 60;
+  return `${stunden > 0 ? `${stunden}:${zwei(minuten)}` : minuten}:${zwei(sekunden % 60)}`;
+}
+
 /** Setzt die Temperaturen an die Stelle von {t1}, {t2} …, °F umgerechnet mit dem Original in Klammern. */
 export function schrittText({ text, temperaturen }) {
   return text.replace(/\{t(\d+)\}/g, (platzhalter, nummer) => {

@@ -1,13 +1,13 @@
 // Rezeptseite: Zutaten mit Portionsrechner, Schritte, Notizen und Quelle.
 
-import { ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten } from '../daten.js';
+import { ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit } from '../daten.js';
 import { mengeText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
 import { rechneZutat } from '../logik/umrechnung.js';
 import { element, rezeptBild, zurueckLink, zutatSymbol } from './element.js';
 
 // Geschätzte Angaben stehen nicht in der Quelle. Sie bekommen „ca.“ und ein Schild.
-const geschaetztSchild = (angabe) => (angabe?.geschaetzt ? element('small', { className: 'geschaetzt' }, 'geschätzt') : null);
+export const geschaetztSchild = (angabe) => (angabe?.geschaetzt ? element('small', { className: 'geschaetzt' }, 'geschätzt') : null);
 const ca = (angabe, text) => (angabe?.geschaetzt && text !== '' ? `ca. ${text}` : text);
 
 function eckdaten(rezept) {
@@ -23,7 +23,7 @@ function eckdaten(rezept) {
 }
 
 // Eine Zutatenzeile. Umgerechnete Mengen zeigen auf Antippen den Wortlaut der Quelle.
-function zutatZeile(zutat, faktor, umrechnung, zutaten) {
+export function zutatZeile(zutat, faktor, umrechnung, zutaten) {
   const eintrag = zutaten[zutat.zutat];
   const symbol = zutatSymbol(eintrag?.symbol, eintrag?.name ?? zutat.name);
   const ergebnis = rechneZutat(zutat, faktor, umrechnung);
@@ -42,10 +42,21 @@ function zutatZeile(zutat, faktor, umrechnung, zutaten) {
   return element('li', {}, symbol, element('span', {}, knopf, ...name), original);
 }
 
+// Gewählte Portionen je Rezept, solange die App offen ist. Der Kochmodus rechnet damit weiter.
+const gewaehlt = new Map();
+
+/** anzahl ist null, wenn das Rezept keine Portionen nennt. */
+export function gewaehltePortionen({ id, portionen }) {
+  if (portionen.menge === null) return { anzahl: null, faktor: 1 };
+  const anzahl = gewaehlt.get(id) ?? portionen.menge;
+  return { anzahl, faktor: anzahl / portionen.menge };
+}
+
 // − und + ändern die Portionen. Bei kleinen Mengen (z. B. 1 Springform) in halben Schritten.
-function portionsRechner(portionen, beiAenderung) {
+function portionsRechner(rezept, beiAenderung) {
+  const { id, portionen } = rezept;
   const schritt = portionen.menge < 2 ? 0.5 : 1;
-  let anzahl = portionen.menge;
+  let { anzahl } = gewaehltePortionen(rezept);
   const anzeige = element('output', { ariaLive: 'polite' });
   const weniger = element('button', { type: 'button', ariaLabel: 'Weniger' }, '−');
   const mehr = element('button', { type: 'button', ariaLabel: 'Mehr' }, '+');
@@ -56,23 +67,33 @@ function portionsRechner(portionen, beiAenderung) {
     zurueck.hidden = anzahl === portionen.menge;
     beiAenderung(anzahl / portionen.menge);
   };
-  const aendere = (neu) => { anzahl = neu; zeige(); };
+  const aendere = (neu) => {
+    anzahl = neu;
+    if (neu === portionen.menge) gewaehlt.delete(id);
+    else gewaehlt.set(id, neu);
+    zeige();
+  };
   weniger.addEventListener('click', () => aendere(Math.max(schritt, Math.ceil(anzahl / schritt - 1) * schritt)));
   mehr.addEventListener('click', () => aendere(Math.floor(anzahl / schritt + 1) * schritt));
   zurueck.addEventListener('click', () => aendere(portionen.menge));
   return { knoepfe: element('div', { className: 'portionen' }, weniger, anzeige, mehr, zurueck), zeige };
 }
 
-function zutatenBereich(rezept, umrechnung, zutaten) {
-  const liste = element('div', {});
-  const zeichne = (faktor) => liste.replaceChildren(
+/** Alle Zutaten mit ihren Gruppen. */
+export function zutatenListe(rezept, faktor, umrechnung, zutaten) {
+  return element('div', { className: 'zutaten-zeilen' },
     ...zutatenGruppen(rezept.zutaten).flatMap(({ name, eintraege }) => [
       name === '' ? null : element('h3', {}, name),
       element('ul', {}, ...eintraege.map(({ zutat }) => zutatZeile(zutat, faktor, umrechnung, zutaten))),
     ].filter(Boolean)));
+}
+
+function zutatenBereich(rezept, umrechnung, zutaten) {
+  const liste = element('div', {});
+  const zeichne = (faktor) => liste.replaceChildren(zutatenListe(rezept, faktor, umrechnung, zutaten));
 
   // Ohne Portionsangabe gibt es nichts hochzurechnen, umgerechnet wird trotzdem.
-  const rechner = rezept.portionen.menge === null ? null : portionsRechner(rezept.portionen, zeichne);
+  const rechner = rezept.portionen.menge === null ? null : portionsRechner(rezept, zeichne);
   if (rechner === null) zeichne(1);
   else rechner.zeige();
   return element('section', { className: 'zutaten' }, element('h2', {}, 'Zutaten'), rechner?.knoepfe ?? null, liste);
@@ -106,6 +127,21 @@ function quelleZeile({ typ, name, url }) {
       : text);
 }
 
+function favoritKnopf(rezept) {
+  let istFavorit = rezept.favorit;
+  const knopf = element('button', { type: 'button', className: 'favorit' });
+  const zeige = () => {
+    knopf.textContent = istFavorit ? '❤️ Favorit' : '🤍 Favorit';
+    knopf.ariaPressed = String(istFavorit);
+  };
+  knopf.addEventListener('click', () => {
+    if (setzeFavorit(rezept.id, !istFavorit)) istFavorit = !istFavorit;
+    zeige();
+  });
+  zeige();
+  return knopf;
+}
+
 /** zurueck: Link zur Startseite oder zu der Sammlung, aus der man kam. */
 export async function rezeptAnsicht(id, zurueck = zurueckLink()) {
   const [rezept, umrechnung, zutaten] = await Promise.all([ladeRezept(id), ladeUmrechnung(), ladeZutaten()]);
@@ -127,6 +163,9 @@ export async function rezeptAnsicht(id, zurueck = zurueckLink()) {
             element('h1', {}, rezept.titel),
             rezept.beschreibung === '' ? null : element('p', {}, rezept.beschreibung),
             eckdaten(rezept),
+            element('div', { className: 'aktionen' },
+              element('a', { className: 'knopf wichtig', href: `#/kochen/${rezept.id}` }, '👩‍🍳 Kochmodus'),
+              favoritKnopf(rezept)),
             tags.length === 0
               ? null
               : element('ul', { className: 'tags' }, ...tags.map((tag) => element('li', {}, tag))))),

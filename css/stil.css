@@ -269,12 +269,12 @@ button:disabled { opacity: .6; cursor: default; }
   border-radius: 1rem;
   background: var(--flaeche);
 }
-.zutaten li { display: grid; grid-template-columns: 1.75rem 1fr; column-gap: .6rem; align-items: center; padding: .5rem 0; }
-.zutaten .symbol { width: 1.75rem; height: 1.75rem; font-size: 1.35rem; }
-.zutaten .buchstabe { font-size: .85rem; }
-.zutaten li + li { border-top: 1px solid var(--rand); }
+.zutaten-zeilen li { display: grid; grid-template-columns: 1.75rem 1fr; column-gap: .6rem; align-items: center; padding: .5rem 0; }
+.zutaten-zeilen .symbol { width: 1.75rem; height: 1.75rem; font-size: 1.35rem; }
+.zutaten-zeilen .buchstabe { font-size: .85rem; }
+.zutaten-zeilen li + li { border-top: 1px solid var(--rand); }
 /* Umgerechnete Menge: sieht aus wie Text, lässt sich antippen und zeigt das Original */
-.zutaten button.menge {
+.zutaten-zeilen button.menge {
   min-height: 0;
   padding: 0;
   border: 0;
@@ -285,8 +285,8 @@ button:disabled { opacity: .6; cursor: default; }
   font: inherit;
   font-weight: 700;
 }
-.zutaten .original { grid-column: 2; margin-top: .2rem; color: var(--neben); }
-.zutaten .original[hidden] { display: none; }
+.zutaten-zeilen .original { grid-column: 2; margin-top: .2rem; color: var(--neben); }
+.zutaten-zeilen .original[hidden] { display: none; }
 
 .portionen { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 .portionen button { min-width: 2.75rem; font-size: 1.25rem; font-weight: 700; }
@@ -314,3 +314,75 @@ button:disabled { opacity: .6; cursor: default; }
   .rezept header { grid-template-columns: 2fr 3fr; align-items: center; gap: 2rem; }
   .spalten { grid-template-columns: 2fr 3fr; align-items: start; gap: 2rem; }
 }
+
+/* Favoriten und Kochmodus */
+
+.aktionen { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
+a.knopf {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .5rem 1rem;
+  border: 1px solid var(--akzent);
+  border-radius: .6rem;
+  background: var(--akzent);
+  color: var(--grund);
+  font-weight: 600;
+  text-decoration: none;
+}
+.karte { position: relative; }
+.herz {
+  position: absolute;
+  top: .6rem;
+  right: .6rem;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  background: var(--flaeche);
+  line-height: 1;
+}
+
+.kochen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 44rem; padding-bottom: 5rem; }
+.kochen h1 { margin: 0; font-size: 1.15rem; color: var(--neben); }
+.kochen p { margin: 0; }
+.kochen progress { width: 100%; height: .5rem; accent-color: var(--akzent); }
+.kochen .anleitung { font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.4; }
+.kochen .zutaten-zeilen { padding: .25rem 1rem; border: 1px solid var(--rand); border-radius: 1rem; background: var(--flaeche); }
+.kochen .zutaten-zeilen[hidden] { display: none; }
+.kochen summary { min-height: 2.75rem; padding: .6rem 0; color: var(--akzent); cursor: pointer; }
+.timer-start { font-size: 1.15rem; font-weight: 600; }
+.koch-knoepfe {
+  position: fixed; /* immer an derselben Stelle, egal wie lang der Schritt ist */
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 30rem);
+  justify-content: center;
+  gap: .6rem;
+  padding: .75rem 1rem max(.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rand);
+  background: var(--grund);
+}
+.koch-knoepfe button { min-height: 3.5rem; font-size: 1.2rem; }
+
+/* Timer: bleibt oben sichtbar, auch auf anderen Seiten */
+#timer {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* lange Namen kürzen statt die Seite zu verbreitern */
+  gap: .4rem;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: .5rem 1rem;
+  background: var(--grund);
+}
+#timer:empty { display: none; }
+#timer p { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .3rem .4rem .3rem .9rem; border-radius: .6rem; background: var(--hinweis); }
+#timer span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#timer strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+#timer .fertig { background: var(--akzent); color: var(--grund); }

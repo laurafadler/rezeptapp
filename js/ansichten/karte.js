@@ -9,6 +9,7 @@ export function rezeptKarte(rezept) {
   return element('li', {},
     element('a', { className: 'karte', href: `#/rezept/${rezept.id}` },
       rezeptBild(ladeBildAdresse(rezept)),
+      rezept.favorit ? element('span', { className: 'herz', role: 'img', ariaLabel: 'Favorit' }, '❤️') : null,
       element('h2', {}, rezept.titel),
       element('p', { className: 'neben' }, zeit !== '' && rezept.zeit.geschaetzt ? `ca. ${zeit}` : zeit)));
 }

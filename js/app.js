@@ -1,6 +1,7 @@
 // Start der App. Wählt anhand der Adresse die passende Ansicht:
 //   #/                 Startseite
 //   #/rezept/<id>      Rezeptseite
+//   #/kochen/<id>      Kochmodus
 //   #/sammlungen       alle Sammlungen
 //   #/sammlung/<name>  eine Sammlung
 //   #/einrichten       Zugangsschlüssel
@@ -10,9 +11,11 @@
 import { ablegenAnsicht } from './ansichten/ablegen.js';
 import { einrichtenAnsicht } from './ansichten/einrichten.js';
 import { element, zurueckLink } from './ansichten/element.js';
+import { kochenAnsicht } from './ansichten/kochen.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
 import { sammlungAnsicht, sammlungenAnsicht } from './ansichten/sammlungen.js';
 import { startAnsicht } from './ansichten/start.js';
+import { gibBildschirmFrei } from './bildschirm.js';
 import { gleicheAb, istEingerichtet, ladeFehlerhafte, ladeRezepte } from './daten.js';
 
 const inhalt = document.querySelector('#inhalt');
@@ -49,6 +52,8 @@ function waehleAnsicht() {
   if (location.hash === '#/sammlungen') return sammlungenAnsicht();
   if (location.hash === '#/einrichten') return einrichtenAnsicht(nachWechsel);
   if (location.hash === '#/ablegen') return ablegenAnsicht();
+  const kochen = location.hash.match(/^#\/kochen\/([a-z0-9-]+)$/);
+  if (kochen) return kochenAnsicht(kochen[1]);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
   if (treffer) return rezeptAnsicht(treffer[1], zurueckLink(herkunft, sammlungAus(herkunft) || undefined));
   herkunft = '#/';
@@ -78,6 +83,7 @@ async function zeige() {
   const position = window.scrollY;
   gezeigteAdresse = adresse;
 
+  if (!ansicht.kochmodus) gibBildschirmFrei();
   document.title = ansicht.titel;
   inhalt.replaceChildren(...ansicht.inhalt);
   // Beim Aktualisieren derselben Seite an der gleichen Stelle bleiben

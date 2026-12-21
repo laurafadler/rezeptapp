@@ -19,6 +19,8 @@ const ABLAGE = 'eingang/handy';
 const ZUGANG = 'rezeptapp:zugang';
 const ABGLEICH = 'rezeptapp:abgleich';
 const ENTWURF = 'rezeptapp:ablage-entwurf';
+const FAVORITEN = 'rezeptapp:favoriten';
+const TIMER = 'rezeptapp:timer';
 
 // Frühere Versionen haben Häkchen an den Zutaten gespeichert. Die werden nicht mehr gebraucht.
 try {
@@ -105,6 +107,8 @@ export async function entferneZugang() {
   localStorage.removeItem(ZUGANG);
   localStorage.removeItem(ABGLEICH);
   localStorage.removeItem(ENTWURF);
+  localStorage.removeItem(FAVORITEN);
+  localStorage.removeItem(TIMER);
   vergissGeladenes();
   await leereSpeicher();
 }
@@ -383,9 +387,16 @@ async function leseGespeicherte() {
   };
 }
 
-/** Alle Rezepte, nach Titel sortiert. */
+/** Alle Rezepte, nach Titel sortiert. favorit: ob es auf diesem Gerät ein Herz hat. */
 export async function ladeRezepte() {
-  return (await ladeBestand()).rezepte;
+  const favoriten = new Set(liesListe(FAVORITEN));
+  return (await ladeBestand()).rezepte.map((rezept) => ({ ...rezept, favorit: favoriten.has(rezept.id) }));
+}
+
+/** Setzt oder entfernt das Herz. Gilt bis Schritt 6 nur auf diesem Gerät. false, wenn es sich nicht speichern ließ. */
+export function setzeFavorit(id, istFavorit) {
+  const andere = liesListe(FAVORITEN).filter((eintrag) => eintrag !== id);
+  return schreibeListe(FAVORITEN, istFavorit ? [...andere, id] : andere);
 }
 
 /** Ein Rezept oder undefined, wenn es die id nicht gibt. */
@@ -503,4 +514,33 @@ export function speichereEntwurf(text) {
   } catch {
     // Ohne Speicher bleibt der Text nur, solange die Seite offen ist.
   }
+}
+
+// ---------- Kleine Listen auf diesem Gerät ----------
+
+function liesListe(name) {
+  try {
+    const liste = JSON.parse(localStorage.getItem(name));
+    return Array.isArray(liste) ? liste : [];
+  } catch {
+    return [];
+  }
+}
+
+function schreibeListe(name, liste) {
+  try {
+    localStorage.setItem(name, JSON.stringify(liste));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Laufende Timer: { name, ende } mit ende in Millisekunden. So überstehen sie ein Neuladen der App. */
+export function ladeTimer() {
+  return liesListe(TIMER).filter(({ name, ende } = {}) => typeof name === 'string' && Number.isFinite(ende));
+}
+
+export function speichereTimer(liste) {
+  return schreibeListe(TIMER, liste);
 }
