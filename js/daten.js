@@ -35,6 +35,8 @@ const BILDTYPEN = {
 const BEREICHE = [
   { speicher: 'rezepte', muster: /^rezepte\/([^/]+\.json)$/ },
   { speicher: 'bilder', muster: /^rezepte\/bilder\/([^/]+\.(?:jpe?g|png|webp|svg))$/ },
+  // Zutaten (mit Synonymen für die Suche) und Sammlungen
+  { speicher: 'daten', muster: /^daten\/((?:zutaten|sammlungen)\.json)$/ },
 ];
 
 /**
@@ -161,14 +163,19 @@ let datenbank = null;
 
 function oeffneDatenbank() {
   datenbank ??= new Promise((fertig, fehler) => {
-    const anfrage = indexedDB.open('rezeptapp', 1);
+    // Version 2: Speicher „daten“ dazugekommen. Fehlende Speicher werden beim Öffnen angelegt.
+    const anfrage = indexedDB.open('rezeptapp', 2);
     anfrage.onupgradeneeded = () => {
       for (const { speicher } of BEREICHE) {
-        anfrage.result.createObjectStore(speicher, { keyPath: ['datei', 'sha'] });
+        if (!anfrage.result.objectStoreNames.contains(speicher)) {
+          anfrage.result.createObjectStore(speicher, { keyPath: ['datei', 'sha'] });
+        }
       }
     };
     anfrage.onsuccess = () => {
       anfrage.result.onclose = () => { datenbank = null; };
+      // Will eine neuere Version der App den Speicher umbauen, nicht im Weg stehen
+      anfrage.result.onversionchange = () => { anfrage.result.close(); datenbank = null; };
       fertig(anfrage.result);
     };
     anfrage.onerror = () => fehler(anfrage.error);
@@ -265,12 +272,13 @@ async function fuehreAbgleichDurch(beiAenderung) {
         const sha = quelle.get(datei);
         const daten = await frageGithub(
           `/repos/${zugang.besitzer}/${REPOSITORY}/git/blobs/${sha}`, zugang.schluessel, { roh: true });
-        await ersetze(datei, { datei, sha, inhalt: speicher === 'rezepte' ? liesJson(daten) : daten });
+        await ersetze(datei, { datei, sha, inhalt: speicher === 'bilder' ? daten : liesJson(daten) });
       });
     } finally {
       // Auch nach einem Abbruch das zeigen, was schon angekommen ist
       if (geaendert.length > 0 && runde === meineRunde) {
         if (speicher === 'rezepte') bestand = null;
+        else if (speicher === 'daten') zusatzdaten.clear();
         else geaendert.forEach(vergissBild);
         beiAenderung();
       }
@@ -313,6 +321,27 @@ async function ladeJson(adresse) {
   const antwort = await fetch(adresse);
   if (!antwort.ok) throw new Error(`Datei nicht ladbar (${antwort.status}): ${adresse.pathname}`);
   return antwort.json();
+}
+
+// ---------- Zutaten und Sammlungen ----------
+
+const zusatzdaten = new Map();
+
+/** Eine Datei aus daten/ im privaten Repository, oder ersatz, solange es sie nicht gibt. */
+function ladeZusatz(datei, ersatz) {
+  if (!istEingerichtet()) return Promise.resolve(ersatz);
+  if (!zusatzdaten.has(datei)) {
+    const dieser = imSpeicher('daten', 'readonly', (ablage) => ablage.getAll(alleStaende(datei)))
+      .then((eintraege) => eintraege[0]?.inhalt ?? ersatz)
+      .catch(() => ersatz);
+    zusatzdaten.set(datei, dieser);
+  }
+  return zusatzdaten.get(datei);
+}
+
+/** Inhalt von daten/zutaten.json: einheitliche Namen und Synonyme. Ohne Schlüssel leer. */
+export function ladeZutaten() {
+  return ladeZusatz('zutaten.json', {});
 }
 
 /** Lädt nur einmal und merkt sich das Ergebnis, bis ein Abgleich etwas ändert. */
@@ -402,6 +431,7 @@ function vergissBild(datei) {
 
 function vergissGeladenes() {
   bestand = null;
+  zusatzdaten.clear();
   [...bildAdressen.keys()].forEach(vergissBild);
 }
 

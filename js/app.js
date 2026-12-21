@@ -20,8 +20,9 @@ const meldungen = document.querySelector('#meldungen');
 let aufruf = 0;
 let gezeigteAdresse = null;
 
-// Seiten mit Eingabefeldern zeichnet der Abgleich nicht neu
-const hatEingabe = () => ['#/einrichten', '#/ablegen'].includes(location.hash);
+// Seiten mit Eingabefeldern zeichnet der Abgleich nicht neu, auch nicht, während jemand sucht
+const hatEingabe = () => ['#/einrichten', '#/ablegen'].includes(location.hash)
+  || Boolean(document.activeElement?.matches('input, textarea, select'));
 
 function waehleAnsicht() {
   if (location.hash === '#/einrichten') return einrichtenAnsicht(nachWechsel);
