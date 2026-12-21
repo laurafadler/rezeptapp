@@ -3,6 +3,7 @@
 import { ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit } from '../daten.js';
 import { mengeText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
+import { symbolVon } from '../logik/zutaten.js';
 import { rechneZutat } from '../logik/umrechnung.js';
 import { element, rezeptBild, zurueckLink, zutatSymbol } from './element.js';
 
@@ -25,7 +26,7 @@ function eckdaten(rezept) {
 // Eine Zutatenzeile. Umgerechnete Mengen zeigen auf Antippen den Wortlaut der Quelle.
 export function zutatZeile(zutat, faktor, umrechnung, zutaten) {
   const eintrag = zutaten[zutat.zutat];
-  const symbol = zutatSymbol(eintrag?.symbol, eintrag?.name ?? zutat.name);
+  const symbol = zutatSymbol(symbolVon(zutat.zutat, zutaten), eintrag?.name ?? zutat.name);
   const ergebnis = rechneZutat(zutat, faktor, umrechnung);
   const text = mengeText(ergebnis, umrechnung.einheiten);
   const menge = text !== '' && (ergebnis.ungefaehr || zutat.geschaetzt) ? `ca. ${text}` : text;

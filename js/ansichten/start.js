@@ -2,6 +2,7 @@
 
 import { istEingerichtet, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
 import { FILTER_ARTEN, SORTIERUNGEN, findeRezepte, zufaelliges } from '../logik/suche.js';
+import { schalteZutat } from '../logik/zutaten.js';
 import { element, zutatSymbol } from './element.js';
 import { rezeptKarte } from './karte.js';
 
@@ -34,9 +35,10 @@ function suchBereich(rezepte, zutaten) {
   const sortierung = element('select', { id: 'sortierung' },
     ...SORTIERUNGEN.map(({ wert, name }) => element('option', { value: wert, selected: wert === zustand.sortierung }, name)));
   const kacheln = element('div', { className: 'kacheln', id: 'kacheln' });
+  const sortenPlatz = element('div', { className: 'sorten' });
   const alleKnopf = element('button', { type: 'button', className: 'alle-zutaten' });
   const zutatenReihe = element('section', { className: 'zutaten-wahl' },
-    element('div', { className: 'treffer' }, element('h2', {}, 'Was hast du da?'), alleKnopf), kacheln);
+    element('div', { className: 'treffer' }, element('h2', {}, 'Was hast du da?'), alleKnopf), kacheln, sortenPlatz);
   const zufall = element('button', { type: 'button' }, 'Überrasch mich');
   const filter = element('div', { className: 'filter', id: 'filter' });
   const zuruecksetzen = element('button', { type: 'button', className: 'zuruecksetzen' }, 'Suche und Filter zurücksetzen');
@@ -46,23 +48,37 @@ function suchBereich(rezepte, zutaten) {
   let gefunden = [];
 
   const zeichneKacheln = (liste) => {
-    const fokus = kacheln.contains(document.activeElement) ? document.activeElement.dataset.zutat : null;
+    const fokus = zutatenReihe.contains(document.activeElement) ? document.activeElement.dataset.zutat : null;
+    const waehle = (zutat) => {
+      zustand.gewaehlteZutaten = schalteZutat(zustand.gewaehlteZutaten, zutat, zutaten);
+      aktualisiere();
+    };
     kacheln.replaceChildren(...liste.map(({ zutat, name, symbol, gewaehlt, anzahl: zahl }) => {
       const knopf = element('button', { type: 'button', className: 'kachel', ariaPressed: String(gewaehlt) },
         zutatSymbol(symbol, name), element('span', {}, name), ' ', element('small', {}, String(zahl)));
       knopf.dataset.zutat = zutat;
       knopf.addEventListener('click', () => {
-        if (!zustand.gewaehlteZutaten.delete(zutat)) zustand.gewaehlteZutaten.add(zutat);
-        aktualisiere();
+        waehle(zutat);
         kacheln.scrollLeft = 0; // Gewählte stehen vorn
       });
       return knopf;
     }));
+    // Gewählte Überkategorien lassen sich darunter eingrenzen: Käse → Feta
+    sortenPlatz.replaceChildren(...liste.filter(({ sorten }) => sorten.length > 0).map(({ name, sorten }) =>
+      element('div', { className: 'chips', role: 'group', ariaLabel: `${name} eingrenzen` },
+        element('span', { className: 'neben' }, `${name}:`),
+        ...sorten.map((sorte) => {
+          const knopf = element('button', { type: 'button', className: 'chip', ariaPressed: String(sorte.gewaehlt) },
+            sorte.name, ' ', element('small', {}, String(sorte.anzahl)));
+          knopf.dataset.zutat = sorte.zutat;
+          knopf.addEventListener('click', () => waehle(sorte.zutat));
+          return knopf;
+        }))));
     zutatenReihe.hidden = liste.length === 0;
     kacheln.classList.toggle('alle', zustand.alleZutaten);
     alleKnopf.textContent = zustand.alleZutaten ? 'Weniger zeigen' : 'Alle zeigen';
     alleKnopf.ariaExpanded = String(zustand.alleZutaten);
-    if (fokus) kacheln.querySelector(`[data-zutat="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
+    if (fokus) zutatenReihe.querySelector(`[data-zutat="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
   };
 
   const zeichneFilter = (knoepfe) => {

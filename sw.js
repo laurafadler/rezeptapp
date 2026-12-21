@@ -2,7 +2,7 @@
 // Rezepte und Antworten der GitHub-API landen hier nie, die verwaltet js/daten.js.
 
 // Bei jeder Änderung an der App erhöhen, sonst bleiben Geräte auf dem alten Stand.
-const VERSION = 8;
+const VERSION = 9;
 
 // Muss alle Dateien der App enthalten. tests/app-dateien.test.js prüft das.
 const DATEIEN = [
@@ -29,6 +29,7 @@ const DATEIEN = [
   'js/logik/schrittzutaten.js',
   'js/logik/suche.js',
   'js/logik/umrechnung.js',
+  'js/logik/zutaten.js',
   'js/logik/zutatentext.js',
   'daten/umrechnung.json',
   'daten/beispiel-sammlungen.json',

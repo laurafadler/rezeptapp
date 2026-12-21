@@ -2,6 +2,7 @@
 // Das ist nur eine Hilfe: Der Kochmodus zeigt immer auch die vollständige Liste.
 
 import { normalisiere } from './suche.js';
+import { ueberkategorieVon } from './zutaten.js';
 
 const ENDUNGEN = ['', 'e', 'n', 'en', 's', 'es', 'er', 'ern'];
 const woerterVon = (text) => normalisiere(text).match(/[\p{L}]+(?:-[\p{L}]+)*/gu) ?? [];
@@ -31,7 +32,8 @@ export function zutatenImSchritt(text, rezeptZutaten, zutaten = {}) {
     // „Feta am Stück“, „Salz nach Geschmack“, „Tomate, in Scheiben“: nur der vordere Teil ist die Zutat
     const eigener = [letztesWort(zutat.name.split(/[,(]|\s(?:am|im|in|aus|zum|zur|für|nach|oder|mit)\s/)[0])].filter(Boolean);
     const alle = [...eigener, ...[eintrag?.name, ...(eintrag?.synonyme ?? [])].filter(Boolean).map(letztesWort)];
-    return { zutat, eigener, alle };
+    const oben = zutaten[ueberkategorieVon(zutat.zutat, zutaten)]?.name;
+    return { zutat, eigener, alle, oben: oben ? letztesWort(oben) : null };
   });
   // Vom genauesten zum ungenauesten Vergleich, der erste mit Treffern gilt:
   // „Eigelb“ findet so nicht auch Eiweiß und „Zucker“ nicht auch Puderzucker.
@@ -39,6 +41,8 @@ export function zutatenImSchritt(text, rezeptZutaten, zutaten = {}) {
     (wort) => (eintrag) => eintrag.eigener.some((begriff) => istGleich(wort, begriff)),
     (wort) => (eintrag) => eintrag.alle.some((begriff) => istGleich(wort, begriff)),
     (wort) => (eintrag) => eintrag.alle.some((begriff) => istTeil(wort, begriff)),
+    // „den Käse darüberstreuen“ meint den Emmentaler
+    (wort) => (eintrag) => eintrag.oben !== null && istGleich(wort, eintrag.oben),
   ];
   const gefunden = new Set();
   for (const wort of woerterVon(text)) {

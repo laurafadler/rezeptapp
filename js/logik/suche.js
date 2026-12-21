@@ -1,5 +1,7 @@
 // Suche, Filter und Sortierung für die Startseite. Bekommt alle Daten als Parameter.
 
+import { gehoertDazu, ueberkategorieVon, zutatenKacheln } from './zutaten.js';
+
 /** Kleinbuchstaben ohne Akzente, ß als ss: „Käse“ findet auch „kase“. */
 export function normalisiere(text) {
   return text.toLocaleLowerCase('de-DE').replaceAll('ß', 'ss').normalize('NFD').replace(/\p{M}/gu, '');
@@ -10,12 +12,13 @@ export function suchwoerter(eingabe) {
   return normalisiere(eingabe).split(/[\s,;+]+/).filter(Boolean);
 }
 
-/** Alles, worin gesucht wird: Titel, Tags, Zutaten mit ihrem einheitlichen Namen und Synonymen. */
+/** Alles, worin gesucht wird: Titel, Tags, Zutaten mit ihrem einheitlichen Namen, Synonymen und Überkategorie. */
 export function suchtext(rezept, zutaten = {}) {
   const teile = [rezept.titel, ...Object.values(rezept.tags).flat()];
   for (const { name, zutat } of rezept.zutaten) {
     const eintrag = zutaten[zutat];
     teile.push(name, ...(eintrag ? [eintrag.name, ...(eintrag.synonyme ?? [])] : []));
+    teile.push(zutaten[ueberkategorieVon(zutat, zutaten)]?.name ?? ''); // „käse“ findet auch Feta
   }
   return normalisiere(teile.join(' | '));
 }
@@ -109,43 +112,20 @@ export function sortiere(rezepte, sortierung) {
   return [...rezepte].sort(VERGLEICHE[sortierung] ?? nachTitel);
 }
 
-/** Alle gewählten Zutaten müssen im Rezept vorkommen. */
-const hatZutaten = (rezept, gewaehlt) =>
-  [...gewaehlt].every((schluessel) => rezept.zutaten.some(({ zutat }) => zutat === schluessel));
-
-/**
- * Zutaten zum Antippen: gewählte zuerst, dann die häufigsten. Grundzutaten wie Salz fehlen.
- * rezepte sind die gerade gezeigten, deshalb führt jede Kachel zu mindestens einem Treffer.
- */
-export function zutatenKacheln(rezepte, gewaehlt, zutaten) {
-  const anzahl = new Map([...gewaehlt].map((schluessel) => [schluessel, 0]));
-  for (const rezept of rezepte) {
-    for (const schluessel of new Set(rezept.zutaten.map(({ zutat }) => zutat))) {
-      anzahl.set(schluessel, (anzahl.get(schluessel) ?? 0) + 1);
-    }
-  }
-  return [...anzahl]
-    .filter(([schluessel]) => zutaten[schluessel] && !zutaten[schluessel].grundzutat)
-    .map(([schluessel, zahl]) => ({
-      zutat: schluessel,
-      name: zutaten[schluessel].name,
-      symbol: zutaten[schluessel].symbol ?? null,
-      anzahl: zahl,
-      gewaehlt: gewaehlt.has(schluessel),
-    }))
-    .sort((a, b) => b.gewaehlt - a.gewaehlt || b.anzahl - a.anzahl || a.name.localeCompare(b.name, 'de'));
-}
+/** Alle gewählten Zutaten müssen im Rezept vorkommen, bei Überkategorien reicht eine Sorte. */
+const hatZutaten = (rezept, gewaehlt, zutaten) =>
+  [...gewaehlt].every((schluessel) => rezept.zutaten.some(({ zutat }) => gehoertDazu(zutat, schluessel, zutaten)));
 
 /** Suche, gewählte Zutaten, Filter und Sortierung zusammen. */
 export function findeRezepte(rezepte, { eingabe = '', gewaehlteZutaten = new Set(), auswahl = {}, sortierung = 'name' }, zutaten = {}) {
   const woerter = suchwoerter(eingabe);
   const gefunden = rezepte.filter((rezept) =>
-    hatZutaten(rezept, gewaehlteZutaten) && passtZurSuche(suchtext(rezept, zutaten), woerter));
+    hatZutaten(rezept, gewaehlteZutaten, zutaten) && passtZurSuche(suchtext(rezept, zutaten), woerter));
   const gefiltert = gefunden.filter((rezept) => passtZumFilter(rezept, auswahl));
   return {
     rezepte: sortiere(gefiltert, sortierung),
     knoepfe: filterKnoepfe(gefunden, auswahl),
-    kacheln: zutatenKacheln(gefiltert, gewaehlteZutaten, zutaten),
+    kacheln: zutatenKacheln(gefiltert, gewaehlteZutaten, zutaten, rezepte),
   };
 }
 

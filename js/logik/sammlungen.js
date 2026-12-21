@@ -2,11 +2,13 @@
 // Bekommt alle Daten als Parameter. Format siehe CLAUDE.md.
 
 import { tagsVon } from './suche.js';
+import { gehoertDazu, symbolVon } from './zutaten.js';
 
 const AB_REZEPTEN = 3; // So viele Rezepte braucht eine Hauptzutat für eine eigene Sammlung.
 
 const TESTS = {
-  zutat: (rezept, werte) => rezept.zutaten.some(({ zutat }) => werte.includes(zutat)),
+  // „kaese“ meint auch alle Käsesorten
+  zutat: (rezept, werte, zutaten) => rezept.zutaten.some(({ zutat }) => werte.some((wert) => gehoertDazu(zutat, wert, zutaten))),
   maxMinuten: (rezept, minuten) => rezept.zeit.gesamt !== null && rezept.zeit.gesamt <= minuten,
 };
 for (const art of ['gericht', 'anlass', 'ernaehrung', 'kueche']) {
@@ -49,7 +51,7 @@ export function pruefeSammlungen(sammlungen, { zutaten = null, ids = null } = {}
 }
 
 /** Innerhalb einer Regelart reicht ein Treffer, mehrere Arten müssen alle passen. */
-const passt = (rezept, regel) => Object.entries(regel).every(([art, wert]) => TESTS[art](rezept, wert));
+const passt = (rezept, regel, zutaten) => Object.entries(regel).every(([art, wert]) => TESTS[art](rezept, wert, zutaten));
 
 function automatische(rezepte, eigene, zutaten) {
   const anzahl = new Map();
@@ -65,7 +67,7 @@ function automatische(rezepte, eigene, zutaten) {
     .filter(([schluessel, zahl]) => zahl >= AB_REZEPTEN && zutaten[schluessel] && !zutaten[schluessel].grundzutat)
     .map(([schluessel]) => ({
       name: `Mit ${zutaten[schluessel].name}`,
-      symbol: zutaten[schluessel].symbol,
+      symbol: symbolVon(schluessel, zutaten),
       regel: { zutat: [schluessel] },
     }))
     .filter(({ name, regel }) => !namen.has(name) && !vorhanden.has(JSON.stringify(regel)))
@@ -84,7 +86,7 @@ export function bildeSammlungen(rezepte, definitionen, zutaten) {
     .map(({ name, symbol = null, regel, rezepte: ids }) => ({
       name,
       symbol,
-      rezepte: regel ? rezepte.filter((rezept) => passt(rezept, regel)) : ids.map((id) => nachId.get(id)).filter(Boolean),
+      rezepte: regel ? rezepte.filter((rezept) => passt(rezept, regel, zutaten)) : ids.map((id) => nachId.get(id)).filter(Boolean),
     }))
     .filter((sammlung) => sammlung.rezepte.length > 0)
     .map((sammlung) => {

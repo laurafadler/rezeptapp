@@ -73,7 +73,7 @@ export function leseZutatenzeile(text, einheiten) {
 export function findeZutat(name, zutaten) {
   const text = normal(name);
   const woerter = text.split(/[^a-z]+/).filter(Boolean);
-  let bester = null;
+  const treffer = new Map();
   for (const [schluessel, eintrag] of Object.entries(zutaten)) {
     const kandidaten = [schluessel.replaceAll('-', ' '), eintrag.name, ...(eintrag.synonyme ?? [])].map(normal);
     for (const kandidat of kandidaten) {
@@ -81,8 +81,11 @@ export function findeZutat(name, zutaten) {
         ? text.includes(kandidat)
         : woerter.some((wort) => wort === kandidat
           || (kandidat.length >= 4 && (wort.startsWith(kandidat) || wort.endsWith(kandidat))));
-      if (passt && kandidat.length > (bester?.laenge ?? 0)) bester = { schluessel, laenge: kandidat.length };
+      if (passt) treffer.set(schluessel, Math.max(kandidat.length, treffer.get(schluessel) ?? 0));
     }
   }
-  return bester?.schluessel ?? null;
+  const laengster = (liste) => [...liste].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const bester = laengster(treffer);
+  // „Feta-Käse“ passt auf beides, dann zählt die Sorte und nicht ihre Überkategorie
+  return laengster([...treffer].filter(([schluessel]) => zutaten[schluessel].gehoertZu === bester)) ?? bester;
 }
