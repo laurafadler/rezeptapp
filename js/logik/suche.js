@@ -44,9 +44,15 @@ export const ZEITEN = [
   { wert: '60', name: 'bis 1 Std.', minuten: 60 },
 ];
 
+/** Tags einer Art. Was vegan ist, ist auch vegetarisch, ohne dass es extra eingetragen sein muss. */
+export function tagsVon(rezept, art) {
+  const tags = rezept.tags[art] ?? [];
+  return art === 'ernaehrung' && tags.includes('vegan') ? [...new Set([...tags, 'vegetarisch'])] : tags;
+}
+
 /** Die Werte eines Rezepts für eine Filterart, z. B. ['Snack', 'Vorspeise']. */
 function werteVon(rezept, art) {
-  if (art !== 'zeit') return rezept.tags[art] ?? [];
+  if (art !== 'zeit') return tagsVon(rezept, art);
   const gesamt = rezept.zeit.gesamt;
   return gesamt === null ? [] : ZEITEN.filter(({ minuten }) => gesamt <= minuten).map(({ wert }) => wert);
 }
@@ -69,7 +75,7 @@ export function filterKnoepfe(rezepte, auswahl) {
     const passend = rezepte.filter((rezept) => passtZumFilter(rezept, auswahl, art));
     const werte = art === 'zeit'
       ? ZEITEN.map(({ wert, name: text }) => ({ wert, name: text }))
-      : [...new Set(rezepte.flatMap((rezept) => rezept.tags[art] ?? []))]
+      : [...new Set(rezepte.flatMap((rezept) => tagsVon(rezept, art)))]
         .sort((a, b) => a.localeCompare(b, 'de'))
         .map((wert) => ({ wert, name: wert }));
     const knoepfe = werte.map(({ wert, name: text }) => ({

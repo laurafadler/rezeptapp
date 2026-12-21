@@ -51,6 +51,13 @@ function installationsHinweis() {
       + 'vom Home-Bildschirm und gib den Schlüssel dort ein. Safari und die installierte App speichern getrennt.'));
 }
 
+function ablegenBereich() {
+  return element('section', {},
+    element('h2', {}, 'Für später ablegen'),
+    element('p', {}, 'Links, Texte oder Screenshots für den nächsten Import hochladen. Der Schlüssel braucht dafür Schreibrecht.'),
+    element('a', { href: '#/ablegen' }, 'Etwas ablegen'));
+}
+
 function entfernenBereich(beiWechsel) {
   const knopf = element('button', { type: 'button' }, 'Schlüssel und Rezepte entfernen');
   knopf.addEventListener('click', async () => {
@@ -82,6 +89,7 @@ export async function einrichtenAnsicht(beiWechsel) {
           : 'Mit einem Zugangsschlüssel lädt die App die Rezepte aus dem privaten Repository. '
             + 'Er wird nur auf diesem Gerät gespeichert.'),
         formular(eingerichtet, beiWechsel),
+        eingerichtet ? ablegenBereich() : null,
         eingerichtet ? entfernenBereich(beiWechsel) : null),
     ],
   };

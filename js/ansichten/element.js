@@ -8,7 +8,12 @@ export function element(name, eigenschaften = {}, ...kinder) {
   return knoten;
 }
 
-export const zurueckLink = () => element('a', { className: 'zurueck', href: '#/' }, '‹ Alle Rezepte');
+export const zurueckLink = (ziel = '#/', text = 'Alle Rezepte') => element('a', { className: 'zurueck', href: ziel }, `‹ ${text}`);
+
+/** Emoji einer Zutat, sonst ihr Anfangsbuchstabe. Nur Schmuck, Vorleseprogramme überspringen es. */
+export function zutatSymbol(symbol, name) {
+  return element('span', { className: symbol ? 'symbol' : 'symbol buchstabe', ariaHidden: 'true' }, symbol ?? name[0].toUpperCase());
+}
 
 /**
  * Rezeptbild oder Platzhalter. Das Bild ist Schmuck, der Titel steht immer daneben.

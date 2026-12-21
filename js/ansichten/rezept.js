@@ -1,10 +1,10 @@
 // Rezeptseite: Zutaten mit Portionsrechner, Schritte, Notizen und Quelle.
 
-import { ladeBildAdresse, ladeRezept, ladeUmrechnung } from '../daten.js';
+import { ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten } from '../daten.js';
 import { mengeText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
 import { rechneZutat } from '../logik/umrechnung.js';
-import { element, rezeptBild, zurueckLink } from './element.js';
+import { element, rezeptBild, zurueckLink, zutatSymbol } from './element.js';
 
 // Geschätzte Angaben stehen nicht in der Quelle. Sie bekommen „ca.“ und ein Schild.
 const geschaetztSchild = (angabe) => (angabe?.geschaetzt ? element('small', { className: 'geschaetzt' }, 'geschätzt') : null);
@@ -23,13 +23,15 @@ function eckdaten(rezept) {
 }
 
 // Eine Zutatenzeile. Umgerechnete Mengen zeigen auf Antippen den Wortlaut der Quelle.
-function zutatZeile(zutat, faktor, umrechnung) {
+function zutatZeile(zutat, faktor, umrechnung, zutaten) {
+  const eintrag = zutaten[zutat.zutat];
+  const symbol = zutatSymbol(eintrag?.symbol, eintrag?.name ?? zutat.name);
   const ergebnis = rechneZutat(zutat, faktor, umrechnung);
   const text = mengeText(ergebnis, umrechnung.einheiten);
   const menge = text !== '' && (ergebnis.ungefaehr || zutat.geschaetzt) ? `ca. ${text}` : text;
   const name = [' ', zutat.name, geschaetztSchild(zutat)];
-  if (menge === '') return element('li', {}, element('span', {}, zutat.name, geschaetztSchild(zutat)));
-  if (!ergebnis.umgerechnet) return element('li', {}, element('span', {}, element('strong', {}, menge), ...name));
+  if (menge === '') return element('li', {}, symbol, element('span', {}, zutat.name, geschaetztSchild(zutat)));
+  if (!ergebnis.umgerechnet) return element('li', {}, symbol, element('span', {}, element('strong', {}, menge), ...name));
 
   const original = element('small', { className: 'original', hidden: true }, `Original: ${zutat.original}`);
   const knopf = element('button', { type: 'button', className: 'menge', ariaExpanded: 'false', title: 'Original zeigen' }, menge);
@@ -37,7 +39,7 @@ function zutatZeile(zutat, faktor, umrechnung) {
     original.hidden = !original.hidden;
     knopf.ariaExpanded = String(!original.hidden);
   });
-  return element('li', {}, element('span', {}, knopf, ...name), original);
+  return element('li', {}, symbol, element('span', {}, knopf, ...name), original);
 }
 
 // − und + ändern die Portionen. Bei kleinen Mengen (z. B. 1 Springform) in halben Schritten.
@@ -61,12 +63,12 @@ function portionsRechner(portionen, beiAenderung) {
   return { knoepfe: element('div', { className: 'portionen' }, weniger, anzeige, mehr, zurueck), zeige };
 }
 
-function zutatenBereich(rezept, umrechnung) {
+function zutatenBereich(rezept, umrechnung, zutaten) {
   const liste = element('div', {});
   const zeichne = (faktor) => liste.replaceChildren(
     ...zutatenGruppen(rezept.zutaten).flatMap(({ name, eintraege }) => [
       name === '' ? null : element('h3', {}, name),
-      element('ul', {}, ...eintraege.map(({ zutat }) => zutatZeile(zutat, faktor, umrechnung))),
+      element('ul', {}, ...eintraege.map(({ zutat }) => zutatZeile(zutat, faktor, umrechnung, zutaten))),
     ].filter(Boolean)));
 
   // Ohne Portionsangabe gibt es nichts hochzurechnen, umgerechnet wird trotzdem.
@@ -104,19 +106,20 @@ function quelleZeile({ typ, name, url }) {
       : text);
 }
 
-export async function rezeptAnsicht(id) {
-  const [rezept, umrechnung] = await Promise.all([ladeRezept(id), ladeUmrechnung()]);
+/** zurueck: Link zur Startseite oder zu der Sammlung, aus der man kam. */
+export async function rezeptAnsicht(id, zurueck = zurueckLink()) {
+  const [rezept, umrechnung, zutaten] = await Promise.all([ladeRezept(id), ladeUmrechnung(), ladeZutaten()]);
   if (!rezept) {
     return {
       titel: 'Nicht gefunden',
-      inhalt: [zurueckLink(), element('h1', {}, 'Dieses Rezept gibt es nicht.')],
+      inhalt: [zurueck, element('h1', {}, 'Dieses Rezept gibt es nicht.')],
     };
   }
   const tags = Object.values(rezept.tags).flat();
   return {
     titel: rezept.titel,
     inhalt: [
-      zurueckLink(),
+      zurueck,
       element('article', { className: 'rezept' },
         element('header', {},
           rezeptBild(ladeBildAdresse(rezept)),
@@ -129,7 +132,7 @@ export async function rezeptAnsicht(id) {
               : element('ul', { className: 'tags' }, ...tags.map((tag) => element('li', {}, tag))))),
         hinweisBereich(rezept),
         element('div', { className: 'spalten' },
-          zutatenBereich(rezept, umrechnung),
+          zutatenBereich(rezept, umrechnung, zutaten),
           schritteBereich(rezept)),
         notizenBereich(rezept),
         quelleZeile(rezept.quelle)),

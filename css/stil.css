@@ -158,6 +158,11 @@ button:disabled { opacity: .6; cursor: default; }
 .treffer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
 .treffer p { margin: 0; }
 
+/* Sammlungen: schon am Handy zwei nebeneinander */
+.karten.sammlungen { grid-template-columns: repeat(auto-fill, minmax(min(45%, 260px), 1fr)); }
+.sammlungen .karte h2 { margin: .7rem .75rem .1rem; font-size: 1.05rem; overflow-wrap: anywhere; }
+.sammlungen .karte p { margin: 0 .75rem .75rem; }
+
 /* Zutaten zum Antippen: eine Reihe zum Wischen, aufgeklappt ein Raster */
 .zutaten-wahl { min-width: 0; }
 .zutaten-wahl[hidden] { display: none; }
@@ -181,8 +186,11 @@ button:disabled { opacity: .6; cursor: default; }
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.kachel .symbol { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; font-size: 1.8rem; line-height: 1; }
-.kachel .buchstabe { border-radius: 50%; background: var(--bild); color: var(--akzent); font-size: 1.2rem; font-weight: 700; }
+/* Emoji oder Anfangsbuchstabe einer Zutat, auch auf der Rezeptseite */
+.symbol { display: grid; place-items: center; line-height: 1; }
+.symbol.buchstabe { border-radius: 50%; background: var(--bild); color: var(--akzent); font-weight: 700; }
+.kachel .symbol { width: 2.25rem; height: 2.25rem; font-size: 1.8rem; }
+.kachel .buchstabe { font-size: 1.2rem; }
 .kachel small { position: absolute; top: .3rem; right: .45rem; color: var(--neben); }
 .kachel[aria-pressed="true"] { border-color: var(--akzent); background: var(--akzent); color: var(--grund); }
 .kachel[aria-pressed="true"] small { color: inherit; }
@@ -261,7 +269,9 @@ button:disabled { opacity: .6; cursor: default; }
   border-radius: 1rem;
   background: var(--flaeche);
 }
-.zutaten li { padding: .6rem 0; }
+.zutaten li { display: grid; grid-template-columns: 1.75rem 1fr; column-gap: .6rem; align-items: center; padding: .5rem 0; }
+.zutaten .symbol { width: 1.75rem; height: 1.75rem; font-size: 1.35rem; }
+.zutaten .buchstabe { font-size: .85rem; }
 .zutaten li + li { border-top: 1px solid var(--rand); }
 /* Umgerechnete Menge: sieht aus wie Text, lässt sich antippen und zeigt das Original */
 .zutaten button.menge {
@@ -275,7 +285,7 @@ button:disabled { opacity: .6; cursor: default; }
   font: inherit;
   font-weight: 700;
 }
-.zutaten .original { display: block; margin-top: .2rem; color: var(--neben); }
+.zutaten .original { grid-column: 2; margin-top: .2rem; color: var(--neben); }
 .zutaten .original[hidden] { display: none; }
 
 .portionen { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }

@@ -1,9 +1,9 @@
 // Startseite: Suche, Filter, Sortierung und Karten mit Bild, Titel und Zeit.
 
-import { istEingerichtet, ladeBildAdresse, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
-import { zeitText } from '../logik/anzeige.js';
+import { istEingerichtet, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
 import { FILTER_ARTEN, SORTIERUNGEN, findeRezepte, zufaelliges } from '../logik/suche.js';
-import { element, rezeptBild } from './element.js';
+import { element, zutatSymbol } from './element.js';
+import { rezeptKarte } from './karte.js';
 
 // Bleibt erhalten, solange die App offen ist: Nach dem Zurückkommen von einem Rezept ist alles wie vorher.
 const zustand = {
@@ -17,20 +17,11 @@ const zustand = {
 
 const anzahlGewaehlt = () => Object.values(zustand.auswahl).reduce((summe, werte) => summe + werte.size, 0);
 
-function karte(rezept) {
-  const zeit = zeitText(rezept.zeit.gesamt);
-  return element('li', {},
-    element('a', { className: 'karte', href: `#/rezept/${rezept.id}` },
-      rezeptBild(ladeBildAdresse(rezept)),
-      element('h2', {}, rezept.titel),
-      element('p', { className: 'neben' }, zeit !== '' && rezept.zeit.geschaetzt ? `ca. ${zeit}` : zeit)));
-}
-
 function kopf() {
   return element('header', { className: 'kopf' },
     element('h1', {}, 'Rezepte'),
     element('nav', {},
-      istEingerichtet() ? element('a', { href: '#/ablegen' }, 'Ablegen') : null,
+      element('a', { href: '#/sammlungen' }, 'Sammlungen'),
       element('a', { href: '#/einrichten' }, 'Einrichten')));
 }
 
@@ -57,10 +48,8 @@ function suchBereich(rezepte, zutaten) {
   const zeichneKacheln = (liste) => {
     const fokus = kacheln.contains(document.activeElement) ? document.activeElement.dataset.zutat : null;
     kacheln.replaceChildren(...liste.map(({ zutat, name, symbol, gewaehlt, anzahl: zahl }) => {
-      // Ohne Emoji steht der Anfangsbuchstabe da. Vorleseprogramme lesen nur Name und Anzahl.
-      const bild = element('span', { className: symbol ? 'symbol' : 'symbol buchstabe', ariaHidden: 'true' }, symbol ?? name[0].toUpperCase());
       const knopf = element('button', { type: 'button', className: 'kachel', ariaPressed: String(gewaehlt) },
-        bild, element('span', {}, name), ' ', element('small', {}, String(zahl)));
+        zutatSymbol(symbol, name), element('span', {}, name), ' ', element('small', {}, String(zahl)));
       knopf.dataset.zutat = zutat;
       knopf.addEventListener('click', () => {
         if (!zustand.gewaehlteZutaten.delete(zutat)) zustand.gewaehlteZutaten.add(zutat);
@@ -112,7 +101,7 @@ function suchBereich(rezepte, zutaten) {
     anzahl.textContent = gefunden.length === rezepte.length
       ? `${rezepte.length} Rezepte`
       : `${gefunden.length} von ${rezepte.length} Rezepten`;
-    liste.replaceChildren(...gefunden.map(karte));
+    liste.replaceChildren(...gefunden.map(rezeptKarte));
     liste.hidden = gefunden.length === 0;
     leer.hidden = gefunden.length > 0;
   };

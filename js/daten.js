@@ -8,6 +8,7 @@ import { pruefeRezept } from './logik/pruefung.js';
 const BEISPIELE = new URL('../beispiele/', import.meta.url);
 const UMRECHNUNG = new URL('../daten/umrechnung.json', import.meta.url);
 const BEISPIEL_ZUTATEN = new URL('../daten/beispiel-zutaten.json', import.meta.url);
+const BEISPIEL_SAMMLUNGEN = new URL('../daten/beispiel-sammlungen.json', import.meta.url);
 
 const API = 'https://api.github.com';
 const REPOSITORY = 'rezepte';
@@ -330,7 +331,6 @@ const zusatzdaten = new Map();
 
 /** Eine Datei aus daten/ im privaten Repository, oder ersatz, solange es sie nicht gibt. */
 function ladeZusatz(datei, ersatz) {
-  if (!istEingerichtet()) return Promise.resolve(ersatz);
   if (!zusatzdaten.has(datei)) {
     const dieser = imSpeicher('daten', 'readonly', (ablage) => ablage.getAll(alleStaende(datei)))
       .then((eintraege) => eintraege[0]?.inhalt ?? ersatz)
@@ -343,6 +343,11 @@ function ladeZusatz(datei, ersatz) {
 /** Inhalt von daten/zutaten.json: einheitliche Namen, Emojis und Synonyme. */
 export function ladeZutaten() {
   return istEingerichtet() ? ladeZusatz('zutaten.json', {}) : ladeJson(BEISPIEL_ZUTATEN).catch(() => ({}));
+}
+
+/** Inhalt von daten/sammlungen.json: Regeln und von Hand gewählte Rezepte. */
+export function ladeSammlungen() {
+  return istEingerichtet() ? ladeZusatz('sammlungen.json', []) : ladeJson(BEISPIEL_SAMMLUNGEN).catch(() => []);
 }
 
 /** Lädt nur einmal und merkt sich das Ergebnis, bis ein Abgleich etwas ändert. */

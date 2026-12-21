@@ -1,0 +1,5 @@
+[
+  { "name": "Vegetarisch", "symbol": "🌱", "regel": { "ernaehrung": ["vegetarisch"] } },
+  { "name": "Schnell gemacht", "symbol": "⚡", "regel": { "maxMinuten": 30 } },
+  { "name": "Mit Lachs", "symbol": "🐟", "regel": { "zutat": ["lachs"] } }
+]

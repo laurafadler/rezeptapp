@@ -1,14 +1,17 @@
 // Start der App. Wählt anhand der Adresse die passende Ansicht:
 //   #/                 Startseite
 //   #/rezept/<id>      Rezeptseite
+//   #/sammlungen       alle Sammlungen
+//   #/sammlung/<name>  eine Sammlung
 //   #/einrichten       Zugangsschlüssel
 //   #/ablegen          Links, Text und Screenshots für später
 // Außerdem: Abgleich mit GitHub anstoßen, Meldungen zeigen, Service Worker anmelden.
 
 import { ablegenAnsicht } from './ansichten/ablegen.js';
 import { einrichtenAnsicht } from './ansichten/einrichten.js';
-import { element } from './ansichten/element.js';
+import { element, zurueckLink } from './ansichten/element.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
+import { sammlungAnsicht, sammlungenAnsicht } from './ansichten/sammlungen.js';
 import { startAnsicht } from './ansichten/start.js';
 import { gleicheAb, istEingerichtet, ladeFehlerhafte, ladeRezepte } from './daten.js';
 
@@ -24,11 +27,32 @@ let gezeigteAdresse = null;
 const hatEingabe = () => ['#/einrichten', '#/ablegen'].includes(location.hash)
   || Boolean(document.activeElement?.matches('input, textarea, select'));
 
+/** Name der Sammlung aus der Adresse, sonst null. */
+function sammlungAus(adresse) {
+  if (!adresse?.startsWith('#/sammlung/')) return null;
+  try {
+    return decodeURIComponent(adresse.slice('#/sammlung/'.length));
+  } catch {
+    return ''; // Kaputte Adresse: führt zu „Diese Sammlung gibt es nicht“
+  }
+}
+
+// Letzte Seite mit einer Rezeptliste, dorthin führt der Zurück-Link im Rezept
+let herkunft = '#/';
+
 function waehleAnsicht() {
+  const sammlung = sammlungAus(location.hash);
+  if (sammlung !== null) {
+    herkunft = location.hash;
+    return sammlungAnsicht(sammlung);
+  }
+  if (location.hash === '#/sammlungen') return sammlungenAnsicht();
   if (location.hash === '#/einrichten') return einrichtenAnsicht(nachWechsel);
   if (location.hash === '#/ablegen') return ablegenAnsicht();
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
-  return treffer ? rezeptAnsicht(treffer[1]) : startAnsicht();
+  if (treffer) return rezeptAnsicht(treffer[1], zurueckLink(herkunft, sammlungAus(herkunft) || undefined));
+  herkunft = '#/';
+  return startAnsicht();
 }
 
 async function zeige() {
