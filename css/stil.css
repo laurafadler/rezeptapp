@@ -158,6 +158,35 @@ button:disabled { opacity: .6; cursor: default; }
 .treffer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
 .treffer p { margin: 0; }
 
+/* Zutaten zum Antippen: eine Reihe zum Wischen, aufgeklappt ein Raster */
+.zutaten-wahl { min-width: 0; }
+.zutaten-wahl[hidden] { display: none; }
+.zutaten-wahl .treffer { margin-bottom: .4rem; }
+.zutaten-wahl h2 { margin: 0; font-size: 1rem; }
+.alle-zutaten { padding: 0 .25rem; border: 0; background: none; }
+.kacheln { display: flex; gap: .5rem; overflow-x: auto; padding: 4px 4px .5rem; margin: 0 -4px; }
+.kacheln.alle { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); overflow-x: visible; }
+.kachel {
+  position: relative;
+  flex: 0 0 5.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .3rem;
+  min-width: 0;
+  padding: .6rem .3rem .5rem;
+  color: var(--text);
+  font-size: .85rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.kachel .symbol { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; font-size: 1.8rem; line-height: 1; }
+.kachel .buchstabe { border-radius: 50%; background: var(--bild); color: var(--akzent); font-size: 1.2rem; font-weight: 700; }
+.kachel small { position: absolute; top: .3rem; right: .45rem; color: var(--neben); }
+.kachel[aria-pressed="true"] { border-color: var(--akzent); background: var(--akzent); color: var(--grund); }
+.kachel[aria-pressed="true"] small { color: inherit; }
+
 /* Einrichten */
 
 .einrichten { display: grid; gap: 1.25rem; max-width: 36rem; }

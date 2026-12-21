@@ -7,6 +7,7 @@ import { pruefeRezept } from './logik/pruefung.js';
 
 const BEISPIELE = new URL('../beispiele/', import.meta.url);
 const UMRECHNUNG = new URL('../daten/umrechnung.json', import.meta.url);
+const BEISPIEL_ZUTATEN = new URL('../daten/beispiel-zutaten.json', import.meta.url);
 
 const API = 'https://api.github.com';
 const REPOSITORY = 'rezepte';
@@ -34,9 +35,9 @@ const BILDTYPEN = {
 // Welche Dateien des Repositorys in welchem lokalen Speicher landen
 const BEREICHE = [
   { speicher: 'rezepte', muster: /^rezepte\/([^/]+\.json)$/ },
-  { speicher: 'bilder', muster: /^rezepte\/bilder\/([^/]+\.(?:jpe?g|png|webp|svg))$/ },
-  // Zutaten (mit Synonymen für die Suche) und Sammlungen
+  // Zutaten (mit Synonymen für die Suche) und Sammlungen, vor den großen Bildern
   { speicher: 'daten', muster: /^daten\/((?:zutaten|sammlungen)\.json)$/ },
+  { speicher: 'bilder', muster: /^rezepte\/bilder\/([^/]+\.(?:jpe?g|png|webp|svg))$/ },
 ];
 
 /**
@@ -225,7 +226,7 @@ export function laeuftAbgleich() {
 
 /**
  * Gleicht den lokalen Stand mit GitHub ab. beiAenderung wird aufgerufen, sobald neue Daten
- * bereitliegen: einmal nach den Rezepten und einmal nach den Bildern.
+ * bereitliegen: nach den Rezepten, nach Zutaten und Sammlungen und nach den Bildern.
  */
 export function gleicheAb(beiAenderung) {
   if (laufend) return laufend;
@@ -339,9 +340,9 @@ function ladeZusatz(datei, ersatz) {
   return zusatzdaten.get(datei);
 }
 
-/** Inhalt von daten/zutaten.json: einheitliche Namen und Synonyme. Ohne Schlüssel leer. */
+/** Inhalt von daten/zutaten.json: einheitliche Namen, Emojis und Synonyme. */
 export function ladeZutaten() {
-  return ladeZusatz('zutaten.json', {});
+  return istEingerichtet() ? ladeZusatz('zutaten.json', {}) : ladeJson(BEISPIEL_ZUTATEN).catch(() => ({}));
 }
 
 /** Lädt nur einmal und merkt sich das Ergebnis, bis ein Abgleich etwas ändert. */

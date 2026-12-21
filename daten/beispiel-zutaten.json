@@ -1,0 +1,23 @@
+{
+  "backpulver": { "name": "Backpulver", "grundzutat": true },
+  "blaubeere": { "name": "Blaubeeren", "symbol": "🫐" },
+  "butter": { "name": "Butter", "symbol": "🧈", "grundzutat": true },
+  "dill": { "name": "Dill", "symbol": "🌿" },
+  "ei": { "name": "Eier", "symbol": "🥚", "grundzutat": true, "synonyme": ["Eier", "Eigelb", "Eiklar", "Eiweiß"] },
+  "gemuesebruehe": { "name": "Gemüsebrühe", "grundzutat": true },
+  "kartoffel": { "name": "Kartoffeln", "symbol": "🥔" },
+  "knoblauch": { "name": "Knoblauch", "symbol": "🧄", "grundzutat": true },
+  "kokosmilch": { "name": "Kokosmilch", "symbol": "🥥" },
+  "kreuzkuemmel": { "name": "Kreuzkümmel", "grundzutat": true },
+  "lachs": { "name": "Lachs", "symbol": "🐟" },
+  "milch": { "name": "Milch", "symbol": "🥛", "grundzutat": true, "synonyme": ["milk"] },
+  "olivenoel": { "name": "Olivenöl", "symbol": "🫒", "grundzutat": true },
+  "pfeffer": { "name": "Pfeffer", "grundzutat": true, "synonyme": ["Pfeffer"] },
+  "rote-linsen": { "name": "Rote Linsen", "symbol": "🫘" },
+  "salz": { "name": "Salz", "symbol": "🧂", "grundzutat": true },
+  "tomate-dose": { "name": "Tomaten aus der Dose", "symbol": "🥫", "synonyme": ["stückige Tomaten", "passierte Tomaten", "Dosentomaten"] },
+  "weizenmehl": { "name": "Weizenmehl", "symbol": "🌾", "grundzutat": true, "synonyme": ["Mehl", "flour"] },
+  "zitrone": { "name": "Zitrone", "symbol": "🍋" },
+  "zucker": { "name": "Zucker", "grundzutat": true, "synonyme": ["sugar"] },
+  "zwiebel": { "name": "Zwiebel", "symbol": "🧅", "grundzutat": true, "synonyme": ["Zwiebeln"] }
+}

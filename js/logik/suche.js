@@ -100,13 +100,43 @@ export function sortiere(rezepte, sortierung) {
   return [...rezepte].sort(VERGLEICHE[sortierung] ?? nachTitel);
 }
 
-/** Suche, Filter und Sortierung zusammen. */
-export function findeRezepte(rezepte, { eingabe = '', auswahl = {}, sortierung = 'name' }, zutaten = {}) {
+/** Alle gewählten Zutaten müssen im Rezept vorkommen. */
+const hatZutaten = (rezept, gewaehlt) =>
+  [...gewaehlt].every((schluessel) => rezept.zutaten.some(({ zutat }) => zutat === schluessel));
+
+/**
+ * Zutaten zum Antippen: gewählte zuerst, dann die häufigsten. Grundzutaten wie Salz fehlen.
+ * rezepte sind die gerade gezeigten, deshalb führt jede Kachel zu mindestens einem Treffer.
+ */
+export function zutatenKacheln(rezepte, gewaehlt, zutaten) {
+  const anzahl = new Map([...gewaehlt].map((schluessel) => [schluessel, 0]));
+  for (const rezept of rezepte) {
+    for (const schluessel of new Set(rezept.zutaten.map(({ zutat }) => zutat))) {
+      anzahl.set(schluessel, (anzahl.get(schluessel) ?? 0) + 1);
+    }
+  }
+  return [...anzahl]
+    .filter(([schluessel]) => zutaten[schluessel] && !zutaten[schluessel].grundzutat)
+    .map(([schluessel, zahl]) => ({
+      zutat: schluessel,
+      name: zutaten[schluessel].name,
+      symbol: zutaten[schluessel].symbol ?? null,
+      anzahl: zahl,
+      gewaehlt: gewaehlt.has(schluessel),
+    }))
+    .sort((a, b) => b.gewaehlt - a.gewaehlt || b.anzahl - a.anzahl || a.name.localeCompare(b.name, 'de'));
+}
+
+/** Suche, gewählte Zutaten, Filter und Sortierung zusammen. */
+export function findeRezepte(rezepte, { eingabe = '', gewaehlteZutaten = new Set(), auswahl = {}, sortierung = 'name' }, zutaten = {}) {
   const woerter = suchwoerter(eingabe);
-  const gefunden = rezepte.filter((rezept) => passtZurSuche(suchtext(rezept, zutaten), woerter));
+  const gefunden = rezepte.filter((rezept) =>
+    hatZutaten(rezept, gewaehlteZutaten) && passtZurSuche(suchtext(rezept, zutaten), woerter));
+  const gefiltert = gefunden.filter((rezept) => passtZumFilter(rezept, auswahl));
   return {
-    rezepte: sortiere(gefunden.filter((rezept) => passtZumFilter(rezept, auswahl)), sortierung),
+    rezepte: sortiere(gefiltert, sortierung),
     knoepfe: filterKnoepfe(gefunden, auswahl),
+    kacheln: zutatenKacheln(gefiltert, gewaehlteZutaten, zutaten),
   };
 }
 
