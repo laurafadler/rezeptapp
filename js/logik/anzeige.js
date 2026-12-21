@@ -1,5 +1,6 @@
-// Macht aus Rezeptdaten lesbare Texte. Zeigt Mengen und Temperaturen so, wie sie in der
-// Quelle stehen; die Umrechnung kommt in Schritt 4 dazu.
+// Macht aus Rezeptdaten lesbare Texte. Gerechnet wird in umrechnung.js.
+
+import { rechneTemperatur } from './umrechnung.js';
 
 const GESCHUETZTES_LEERZEICHEN = '\u00a0';
 
@@ -27,12 +28,15 @@ export function zeitText(minuten) {
   return teile.join(' ');
 }
 
-/** Setzt die Temperaturen an die Stelle von {t1}, {t2} … */
+const gradText = ({ wert, einheit }) => `${zahlText(wert)}${GESCHUETZTES_LEERZEICHEN}°${einheit}`;
+
+/** Setzt die Temperaturen an die Stelle von {t1}, {t2} …, °F umgerechnet mit dem Original in Klammern. */
 export function schrittText({ text, temperaturen }) {
   return text.replace(/\{t(\d+)\}/g, (platzhalter, nummer) => {
     const temperatur = temperaturen[nummer - 1];
     if (!temperatur) return platzhalter;
-    return `${zahlText(temperatur.wert)}${GESCHUETZTES_LEERZEICHEN}°${temperatur.einheit}`;
+    const celsius = rechneTemperatur(temperatur);
+    return celsius.umgerechnet ? `${gradText(celsius)} (${gradText(temperatur)})` : gradText(temperatur);
   });
 }
 

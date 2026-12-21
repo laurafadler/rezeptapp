@@ -194,18 +194,27 @@ button:disabled { opacity: .6; cursor: default; }
   border-radius: 1rem;
   background: var(--flaeche);
 }
-.zutaten label {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  min-height: 2.75rem;
-  padding: .35rem 0;
-  cursor: pointer;
-}
+.zutaten li { padding: .6rem 0; }
 .zutaten li + li { border-top: 1px solid var(--rand); }
-.zutaten input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--akzent); }
-.zutaten input:checked + span { color: var(--neben); text-decoration: line-through; }
-.zutaten button { margin-top: 1rem; }
+/* Umgerechnete Menge: sieht aus wie Text, lässt sich antippen und zeigt das Original */
+.zutaten button.menge {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+.zutaten .original { display: block; margin-top: .2rem; color: var(--neben); }
+.zutaten .original[hidden] { display: none; }
+
+.portionen { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.portionen button { min-width: 2.75rem; font-size: 1.25rem; font-weight: 700; }
+.portionen button.zuruecksetzen { font-size: 1rem; font-weight: 400; }
+.portionen output { min-width: 6rem; text-align: center; font-weight: 600; }
 
 .schritte ol { counter-reset: schritt; }
 .schritte li {

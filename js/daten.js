@@ -16,8 +16,16 @@ const ABLAGE = 'eingang/handy';
 // Namen im localStorage
 const ZUGANG = 'rezeptapp:zugang';
 const ABGLEICH = 'rezeptapp:abgleich';
-const HAEKCHEN = 'haekchen:';
 const ENTWURF = 'rezeptapp:ablage-entwurf';
+
+// Frühere Versionen haben Häkchen an den Zutaten gespeichert. Die werden nicht mehr gebraucht.
+try {
+  for (const name of Object.keys(localStorage)) {
+    if (name.startsWith('haekchen:')) localStorage.removeItem(name);
+  }
+} catch {
+  // Ohne Speicher gibt es nichts aufzuräumen.
+}
 
 const BILDTYPEN = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml',
@@ -93,9 +101,6 @@ export async function entferneZugang() {
   localStorage.removeItem(ZUGANG);
   localStorage.removeItem(ABGLEICH);
   localStorage.removeItem(ENTWURF);
-  for (const name of Object.keys(localStorage)) {
-    if (name.startsWith(HAEKCHEN)) localStorage.removeItem(name);
-  }
   vergissGeladenes();
   await leereSpeicher();
 }
@@ -302,7 +307,7 @@ async function mehrereGleichzeitig(aufgaben, arbeit) {
 // ---------- Rezepte ----------
 
 let bestand = null;
-let einheiten = null;
+let umrechnung = null;
 
 async function ladeJson(adresse) {
   const antwort = await fetch(adresse);
@@ -358,9 +363,14 @@ export async function ladeFehlerhafte() {
   return (await ladeBestand()).fehlerhaft;
 }
 
+/** Inhalt von app/daten/umrechnung.json: Einheiten und Gramm-Richtwerte. */
+export async function ladeUmrechnung() {
+  umrechnung ??= await ladeJson(UMRECHNUNG);
+  return umrechnung;
+}
+
 export async function ladeEinheiten() {
-  einheiten ??= (await ladeJson(UMRECHNUNG)).einheiten;
-  return einheiten;
+  return (await ladeUmrechnung()).einheiten;
 }
 
 // ---------- Bilder ----------
@@ -456,25 +466,5 @@ export function speichereEntwurf(text) {
     else localStorage.setItem(ENTWURF, text);
   } catch {
     // Ohne Speicher bleibt der Text nur, solange die Seite offen ist.
-  }
-}
-
-// ---------- Häkchen ----------
-// Nur auf diesem Gerät. Ist der Speicher gesperrt, gelten sie nur, solange die Rezeptseite offen ist.
-
-export function ladeHaekchen(id) {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(HAEKCHEN + id)) ?? []);
-  } catch {
-    return new Set();
-  }
-}
-
-export function speichereHaekchen(id, haekchen) {
-  try {
-    if (haekchen.size === 0) localStorage.removeItem(HAEKCHEN + id);
-    else localStorage.setItem(HAEKCHEN + id, JSON.stringify([...haekchen]));
-  } catch {
-    // Ohne Speicher geht nur das Merken verloren, die Seite funktioniert weiter.
   }
 }

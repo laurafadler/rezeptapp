@@ -1,8 +1,9 @@
-// Rezeptseite: Zutaten zum Abhaken, Schritte, Notizen und Quelle.
+// Rezeptseite: Zutaten mit Portionsrechner, Schritte, Notizen und Quelle.
 
-import { ladeBildAdresse, ladeEinheiten, ladeHaekchen, ladeRezept, speichereHaekchen } from '../daten.js';
+import { ladeBildAdresse, ladeRezept, ladeUmrechnung } from '../daten.js';
 import { mengeText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
+import { rechneZutat } from '../logik/umrechnung.js';
 import { element, rezeptBild, zurueckLink } from './element.js';
 
 // Geschätzte Angaben stehen nicht in der Quelle. Sie bekommen „ca.“ und ein Schild.
@@ -21,44 +22,58 @@ function eckdaten(rezept) {
     geschaetztSchild(portionen) ?? geschaetztSchild(zeit));
 }
 
-function zutatenBereich(rezept, einheiten) {
-  const haekchen = ladeHaekchen(rezept.id);
-  const felder = [];
-  const loeschen = element('button', { type: 'button', hidden: haekchen.size === 0 }, 'Häkchen entfernen');
+// Eine Zutatenzeile. Umgerechnete Mengen zeigen auf Antippen den Wortlaut der Quelle.
+function zutatZeile(zutat, faktor, umrechnung) {
+  const ergebnis = rechneZutat(zutat, faktor, umrechnung);
+  const text = mengeText(ergebnis, umrechnung.einheiten);
+  const menge = text !== '' && (ergebnis.ungefaehr || zutat.geschaetzt) ? `ca. ${text}` : text;
+  const name = [' ', zutat.name, geschaetztSchild(zutat)];
+  if (menge === '') return element('li', {}, element('span', {}, zutat.name, geschaetztSchild(zutat)));
+  if (!ergebnis.umgerechnet) return element('li', {}, element('span', {}, element('strong', {}, menge), ...name));
 
-  const zeile = ({ zutat, position }) => {
-    // Ändert sich die Zutat später, passt das alte Häkchen nicht mehr und verschwindet.
-    const schluessel = `${position}:${zutat.original}`;
-    const feld = element('input', { type: 'checkbox', checked: haekchen.has(schluessel) });
-    feld.addEventListener('change', () => {
-      if (feld.checked) haekchen.add(schluessel);
-      else haekchen.delete(schluessel);
-      speichereHaekchen(rezept.id, haekchen);
-      loeschen.hidden = haekchen.size === 0;
-    });
-    felder.push(feld);
-    const menge = ca(zutat, mengeText(zutat, einheiten));
-    return element('li', {},
-      element('label', {}, feld,
-        element('span', {}, menge === '' ? null : element('strong', {}, menge), menge === '' ? null : ' ', zutat.name,
-          geschaetztSchild(zutat))));
-  };
-
-  loeschen.addEventListener('click', () => {
-    haekchen.clear();
-    speichereHaekchen(rezept.id, haekchen);
-    for (const feld of felder) feld.checked = false;
-    loeschen.hidden = true;
-    felder[0]?.focus();
+  const original = element('small', { className: 'original', hidden: true }, `Original: ${zutat.original}`);
+  const knopf = element('button', { type: 'button', className: 'menge', ariaExpanded: 'false', title: 'Original zeigen' }, menge);
+  knopf.addEventListener('click', () => {
+    original.hidden = !original.hidden;
+    knopf.ariaExpanded = String(!original.hidden);
   });
+  return element('li', {}, element('span', {}, knopf, ...name), original);
+}
 
-  return element('section', { className: 'zutaten' },
-    element('h2', {}, 'Zutaten'),
+// − und + ändern die Portionen. Bei kleinen Mengen (z. B. 1 Springform) in halben Schritten.
+function portionsRechner(portionen, beiAenderung) {
+  const schritt = portionen.menge < 2 ? 0.5 : 1;
+  let anzahl = portionen.menge;
+  const anzeige = element('output', { ariaLive: 'polite' });
+  const weniger = element('button', { type: 'button', ariaLabel: 'Weniger' }, '−');
+  const mehr = element('button', { type: 'button', ariaLabel: 'Mehr' }, '+');
+  const zurueck = element('button', { type: 'button', className: 'zuruecksetzen' }, 'Original');
+  const zeige = () => {
+    anzeige.value = `${anzahl.toLocaleString('de-DE')} ${portionen.einheit}`;
+    weniger.disabled = anzahl <= schritt;
+    zurueck.hidden = anzahl === portionen.menge;
+    beiAenderung(anzahl / portionen.menge);
+  };
+  const aendere = (neu) => { anzahl = neu; zeige(); };
+  weniger.addEventListener('click', () => aendere(Math.max(schritt, Math.ceil(anzahl / schritt - 1) * schritt)));
+  mehr.addEventListener('click', () => aendere(Math.floor(anzahl / schritt + 1) * schritt));
+  zurueck.addEventListener('click', () => aendere(portionen.menge));
+  return { knoepfe: element('div', { className: 'portionen' }, weniger, anzeige, mehr, zurueck), zeige };
+}
+
+function zutatenBereich(rezept, umrechnung) {
+  const liste = element('div', {});
+  const zeichne = (faktor) => liste.replaceChildren(
     ...zutatenGruppen(rezept.zutaten).flatMap(({ name, eintraege }) => [
       name === '' ? null : element('h3', {}, name),
-      element('ul', {}, ...eintraege.map(zeile)),
-    ]),
-    loeschen);
+      element('ul', {}, ...eintraege.map(({ zutat }) => zutatZeile(zutat, faktor, umrechnung))),
+    ].filter(Boolean)));
+
+  // Ohne Portionsangabe gibt es nichts hochzurechnen, umgerechnet wird trotzdem.
+  const rechner = rezept.portionen.menge === null ? null : portionsRechner(rezept.portionen, zeichne);
+  if (rechner === null) zeichne(1);
+  else rechner.zeige();
+  return element('section', { className: 'zutaten' }, element('h2', {}, 'Zutaten'), rechner?.knoepfe ?? null, liste);
 }
 
 function schritteBereich(rezept) {
@@ -90,7 +105,7 @@ function quelleZeile({ typ, name, url }) {
 }
 
 export async function rezeptAnsicht(id) {
-  const [rezept, einheiten] = await Promise.all([ladeRezept(id), ladeEinheiten()]);
+  const [rezept, umrechnung] = await Promise.all([ladeRezept(id), ladeUmrechnung()]);
   if (!rezept) {
     return {
       titel: 'Nicht gefunden',
@@ -114,7 +129,7 @@ export async function rezeptAnsicht(id) {
               : element('ul', { className: 'tags' }, ...tags.map((tag) => element('li', {}, tag))))),
         hinweisBereich(rezept),
         element('div', { className: 'spalten' },
-          zutatenBereich(rezept, einheiten),
+          zutatenBereich(rezept, umrechnung),
           schritteBereich(rezept)),
         notizenBereich(rezept),
         quelleZeile(rezept.quelle)),
