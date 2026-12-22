@@ -24,7 +24,7 @@ function kopf(datum, anzahl) {
     element('a', { className: 'rund', href: '#/einstellungen', ariaLabel: 'Einstellungen' }, symbol('einstellungen')));
 }
 
-/** Wischen nach links oder rechts ruft weiter(1) oder weiter(-1), kurzes Antippen tippen(). */
+/** Wischen nach oben ruft weiter(1), nach unten weiter(-1), kurzes Antippen tippen(). */
 function beiWischen(flaeche, weiter, tippen) {
   let start = null;
   flaeche.addEventListener('pointerdown', (ereignis) => { start = ereignis; });
@@ -35,7 +35,7 @@ function beiWischen(flaeche, weiter, tippen) {
     const dy = ereignis.clientY - start.clientY;
     start = null;
     // Erst nach dem Klick, den die Maus beim Loslassen auslöst, sonst träfe er die neu gezeichnete Liste
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) setTimeout(() => weiter(dx < 0 ? 1 : -1));
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) setTimeout(() => weiter(dy < 0 ? 1 : -1));
     else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) tippen();
   });
 }

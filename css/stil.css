@@ -170,7 +170,10 @@ button:disabled { opacity: .5; cursor: default; }
 /* Timer-Streifen direkt über der Leiste */
 
 #timer { position: fixed; z-index: 19; right: 0; bottom: var(--unten); left: 0; }
-#timer:empty, body.vollbild #timer, body.vollbild #leiste { display: none; }
+#timer:empty, body.vollbild #leiste { display: none; }
+/* Im Kochmodus bleibt der Streifen, ganz unten unter „Zurück“ und „Weiter“ */
+body.vollbild { --unten: 0px; }
+body.vollbild #timer { left: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--farbe-timer); }
 .streifen {
   position: relative;
   display: flex;
@@ -310,22 +313,25 @@ a.knopf .zeichen, button.knopf .zeichen { width: 18px; height: 18px; }
 .idee.offen .idee-titel { font-size: var(--titel-s); }
 .idee-klein { flex: none; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-bild); background: none; }
 .idee-klein .bildflaeche { width: 100%; height: 100%; aspect-ratio: auto; }
-.idee-bild { position: relative; margin-top: var(--abstand-2); cursor: pointer; touch-action: pan-y; user-select: none; }
+/* Auf dem großen Bild wechselt Wischen nach oben oder unten die Idee, die Seite scrollt dort nicht */
+.idee-bild { position: relative; margin-top: var(--abstand-2); cursor: pointer; touch-action: none; user-select: none; }
 .idee-bild .bildflaeche { height: 180px; aspect-ratio: auto; }
 .idee-bild img { pointer-events: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+/* Punkte senkrecht am rechten Rand, passend zum Wischen nach oben und unten */
 .punkte {
   position: absolute;
-  bottom: 10px;
-  left: 50%;
+  top: 50%;
+  right: 10px;
   display: flex;
+  flex-direction: column;
   gap: 5px;
-  padding: 5px 7px;
+  padding: 7px 5px;
   border-radius: var(--radius-pille);
   background: var(--farbe-flaeche);
-  transform: translateX(-50%);
+  transform: translateY(-50%);
 }
 .punkte span { width: 6px; height: 6px; border-radius: 3px; background: var(--farbe-linie); }
-.punkte .aktiv { width: 18px; background: var(--farbe-akzent); }
+.punkte .aktiv { height: 18px; background: var(--farbe-akzent); }
 
 .anlass {
   display: flex;
@@ -905,6 +911,7 @@ body.mit-timer .kurz-hinweis { bottom: calc(var(--unten) + var(--timer-hoehe) + 
 .koch-wechsel { margin-top: 0; margin-bottom: var(--abstand-4); }
 .koch-wechsel [aria-current="page"] { border-color: var(--farbe-akzent); background: var(--farbe-akzent); color: var(--farbe-auf-akzent); font-weight: 600; }
 .kochmodus { min-height: 50dvh; padding-bottom: 96px; touch-action: pan-y; }
+body.mit-timer .kochmodus { padding-bottom: calc(96px + var(--timer-hoehe)); }
 .kochmodus .segmente { margin-bottom: var(--abstand-5); }
 .kochmodus .label { margin: 0 0 var(--abstand-2); }
 .koch-text { margin: 0 0 var(--abstand-5); font: 400 var(--schritt)/1.3 var(--schrift-serif); }
@@ -953,5 +960,6 @@ body.mit-timer .kurz-hinweis { bottom: calc(var(--unten) + var(--timer-hoehe) + 
   padding: var(--abstand-3) var(--abstand-5) calc(var(--abstand-4) + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--farbe-grund) 30%);
 }
+body.mit-timer .koch-knoepfe { bottom: calc(var(--timer-hoehe) + env(safe-area-inset-bottom)); padding-bottom: var(--abstand-3); }
 .koch-knoepfe button { min-height: 56px; font-size: var(--text-l); }
 .koch-knoepfe button:not(.wichtig) { background: var(--farbe-flaeche); }
