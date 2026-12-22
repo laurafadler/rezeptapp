@@ -28,8 +28,9 @@ function zielFuer({ einheit, zutat }, { einheiten, grammProCupUs }) {
 /**
  * Menge einer Zutat für faktor-mal so viele Portionen.
  * umgerechnet: Die Einheit hat sich geändert. ungefaehr: Die Zahl ist gerundet oder umgerechnet.
+ * runden: false für Mengen, mit denen noch weitergerechnet wird (Einkaufsliste zählt zusammen).
  */
-export function rechneZutat(zutat, faktor, umrechnung) {
+export function rechneZutat(zutat, faktor, umrechnung, { runden = true } = {}) {
   const { menge, mengeBis, einheit } = zutat;
   const ziel = zielFuer(zutat, umrechnung);
   if (menge === null || (ziel === null && faktor === 1)) {
@@ -37,7 +38,7 @@ export function rechneZutat(zutat, faktor, umrechnung) {
   }
   const gesamtFaktor = faktor * (ziel?.faktor ?? 1);
   const genau = [menge, mengeBis].map((wert) => (wert === null ? null : wert * gesamtFaktor));
-  const [neu, neuBis] = genau.map((wert) => (wert === null ? null : rundeMenge(wert)));
+  const [neu, neuBis] = genau.map((wert) => (wert === null || !runden ? wert : rundeMenge(wert)));
   const gerundet = Math.abs(neu - genau[0]) > 1e-9 || (neuBis !== null && Math.abs(neuBis - genau[1]) > 1e-9);
   return {
     menge: neu,
