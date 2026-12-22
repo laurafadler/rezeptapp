@@ -1,7 +1,8 @@
 // Seite „Ablegen“: Links, Text und Screenshots für den nächsten Import speichern.
 
 import { istEingerichtet, ladeEntwurf, neueAblage, speichereEntwurf } from '../daten.js';
-import { element, zurueckLink } from './element.js';
+import { element } from './element.js';
+import { symbol } from './symbole.js';
 
 function formular() {
   let speichere = neueAblage();
@@ -14,13 +15,13 @@ function formular() {
   text.addEventListener('input', () => speichereEntwurf(text.value));
 
   const bilder = element('input', { id: 'ablage-bilder', type: 'file', accept: 'image/*', multiple: true });
-  const knopf = element('button', { type: 'submit', className: 'wichtig' }, 'Ablegen');
+  const knopf = element('button', { type: 'submit', className: 'knopf breit' }, 'Ablegen');
   const fehler = element('p', { className: 'fehler' });
   const erfolg = element('p', { className: 'erfolg' });
   fehler.setAttribute('role', 'alert');
   erfolg.setAttribute('role', 'status');
 
-  const form = element('form', {},
+  const form = element('form', { className: 'formular' },
     element('label', { htmlFor: 'ablage-text' }, 'Link oder Text'),
     text,
     element('label', { htmlFor: 'ablage-bilder' }, 'Screenshots'),
@@ -59,14 +60,13 @@ export async function ablegenAnsicht() {
   return {
     titel: 'Ablegen',
     inhalt: [
-      zurueckLink(),
-      element('div', { className: 'einrichten' },
-        element('h1', {}, 'Für später ablegen'),
-        istEingerichtet()
-          ? element('p', {}, 'Füge einen Link oder Text ein, hänge Screenshots an oder beides. '
-            + 'Was du zusammen ablegst, gehört zu einem Rezept.')
-          : element('p', {}, 'Zum Ablegen muss dieses Gerät erst eingerichtet sein.'),
-        istEingerichtet() ? formular() : element('a', { href: '#/einstellungen' }, 'Zu den Einstellungen')),
+      element('a', { className: 'zurueck', href: '#/rezepte' }, symbol('zurueck'), 'Rezepte'),
+      element('h1', {}, 'Ablegen'),
+      istEingerichtet()
+        ? element('p', { className: 'einstellungen-text' }, 'Füge einen Link oder Text ein, hänge Screenshots an oder beides. '
+          + 'Was du zusammen ablegst, wird beim nächsten Import zu einem Rezept.')
+        : element('p', { className: 'einstellungen-text' }, 'Zum Ablegen muss dieses Gerät erst einen Zugangsschlüssel haben.'),
+      istEingerichtet() ? formular() : element('a', { className: 'knopf', href: '#/einstellungen' }, 'Zu den Einstellungen'),
     ],
   };
 }

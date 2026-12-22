@@ -114,6 +114,13 @@
   --farbe-hinweis: #3A3420; --farbe-hinweis-symbol: #E3C77A; --farbe-abdunkeln: rgba(0, 0, 0, 0.6);
 }
 
+/* Ergänzt in der App: Farbpunkte in den Einstellungen, jedes Schema mit seinen hellen Farben, unabhängig vom gewählten */
+:root {
+  --vorschau-salbei-1: #C3CC8E; --vorschau-salbei-2: #2F5E45;
+  --vorschau-terrakotta-1: #F0C9B0; --vorschau-terrakotta-2: #A8461F;
+  --vorschau-pflaume-1: #E3B9CE; --vorschau-pflaume-2: #6E3552;
+}
+
 /* Ergänzt in der App: Fehlermeldungen (fehlt im Entwurf) */
 :root { --farbe-fehler: #A3211B; }
 [data-modus="dunkel"] { --farbe-fehler: #FF9D94; }

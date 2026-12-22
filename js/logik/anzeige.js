@@ -83,3 +83,19 @@ export function zutatenGruppen(zutaten) {
   });
   return gruppen;
 }
+
+/**
+ * Wie lange etwas her ist, z. B. „gerade eben“, „vor 2 Min.“, „vor 3 Std.“, „gestern, 18:05“ oder „12.12.2026“.
+ * zeit und jetzt sind Date-Objekte, gerechnet wird in der Zeitzone des Geräts.
+ */
+export function seitText(zeit, jetzt) {
+  const minuten = Math.floor((jetzt - zeit) / 60000);
+  if (minuten < 1) return 'gerade eben';
+  if (minuten < 60) return `vor${GESCHUETZTES_LEERZEICHEN}${minuten}${GESCHUETZTES_LEERZEICHEN}Min.`;
+  const tag = (datum) => new Date(datum.getFullYear(), datum.getMonth(), datum.getDate()).getTime();
+  const tage = Math.round((tag(jetzt) - tag(zeit)) / 86400000);
+  const uhrzeit = `${zeit.getHours()}:${String(zeit.getMinutes()).padStart(2, '0')}`;
+  if (tage === 0) return `vor${GESCHUETZTES_LEERZEICHEN}${Math.floor(minuten / 60)}${GESCHUETZTES_LEERZEICHEN}Std.`;
+  if (tage === 1) return `gestern, ${uhrzeit}`;
+  return `${zeit.getDate()}.${zeit.getMonth() + 1}.${zeit.getFullYear()}`;
+}

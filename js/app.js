@@ -12,8 +12,8 @@
 // Außerdem: Leiste und Timer-Streifen, Abgleich mit GitHub, Meldungen, Service Worker.
 
 import { ablegenAnsicht } from './ansichten/ablegen.js';
-import { einrichtenAnsicht } from './ansichten/einrichten.js';
 import { element } from './ansichten/element.js';
+import { einstellungenAnsicht } from './ansichten/einstellungen.js';
 import { kochenUebersicht, kochmodusAnsicht } from './ansichten/kochen.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
 import { rezepteAnsicht } from './ansichten/rezepte.js';
@@ -39,7 +39,11 @@ let aufruf = 0;
 let gezeigteAdresse = null;
 
 // Seiten mit Eingabefeldern zeichnet der Abgleich nicht neu, auch nicht, während jemand sucht
-const hatEingabe = () => ['#/einrichten', '#/einstellungen', '#/ablegen'].includes(location.hash)
+// oder einen Schlüssel eingibt
+// (nur auf der Seite selbst: Nach dem Speichern steht die alte Seite noch kurz da, die Adresse ist aber schon neu)
+const hatEingabe = () => location.hash === '#/ablegen'
+  || (location.hash === '#/einstellungen'
+    && (Boolean(document.querySelector('#schluessel')?.value) || document.querySelector('details[open]') !== null))
   || Boolean(document.activeElement?.matches('input, textarea, select'))
   || document.querySelector('dialog[open]') !== null;
 
@@ -66,7 +70,9 @@ function waehleAnsicht() {
     return sammlungAnsicht(sammlung);
   }
   if (location.hash === '#/sammlungen') return sammlungenAnsicht();
-  if (location.hash === '#/einrichten' || location.hash === '#/einstellungen') return einrichtenAnsicht(nachWechsel);
+  if (location.hash === '#/einrichten' || location.hash === '#/einstellungen') {
+    return einstellungenAnsicht({ nachWechsel, fehler: abgleichFehler });
+  }
   if (location.hash === '#/kochen') return kochenUebersicht(zeige);
   if (location.hash === '#/einkauf') return platzhalter('Einkauf', 'Die Einkaufslisten kommen bald.');
   if (location.hash === '#/ablegen') return ablegenAnsicht();
@@ -143,8 +149,8 @@ async function starteAbgleich() {
       if (!fehler.art) console.error(fehler);
       abgleichFehler = fehler;
     }
-    // „Rezepte werden geladen …“ ersetzen, wenn nichts gekommen ist
-    if ((await ladeRezepte().catch(() => [])).length === 0) aktualisiere();
+    // „Rezepte werden geladen …“ ersetzen, wenn nichts gekommen ist, und in den Einstellungen den Stand zeigen
+    if (location.hash === '#/einstellungen' || (await ladeRezepte().catch(() => [])).length === 0) aktualisiere();
   } else {
     abgleichFehler = null;
   }

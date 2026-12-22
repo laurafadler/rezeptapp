@@ -668,31 +668,105 @@ main > .rund { margin-bottom: var(--abstand-4); }
   .bild-knoepfe { top: var(--abstand-3); }
 }
 
-/* ---------- Seiten aus der Zeit vor dem Umbau, werden Schritt für Schritt ersetzt ---------- */
+/* Formulare: Zugangsschlüssel, Ablegen */
 
-/* Einrichten */
-
-.einrichten { display: grid; gap: 1.25rem; max-width: 36rem; }
-.einrichten h1, .einrichten p { margin: 0; }
-.einrichten section { display: grid; gap: .75rem; justify-items: start; }
-.einrichten form { display: grid; gap: .6rem; }
-.einrichten label { font-weight: 600; }
-.einrichten textarea { min-height: 8rem; resize: vertical; }
-.einrichten input[type="file"] { padding: .6rem; }
-.einrichten input, .einrichten textarea {
+.formular { display: grid; gap: var(--abstand-2); margin-top: var(--abstand-3); }
+.formular label { margin-top: var(--abstand-2); font-weight: 600; }
+.formular input, .formular textarea {
   width: 100%;
-  min-height: 2.75rem;
-  padding: .5rem .75rem;
-  border: 1px solid var(--farbe-neben);
-  border-radius: .6rem;
+  min-height: var(--tippflaeche);
+  padding: var(--abstand-2) var(--abstand-3);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--radius-karte);
   background: var(--farbe-flaeche);
-  color: inherit;
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: var(--text-m);
+}
+.formular textarea { min-height: 8rem; resize: vertical; }
+.formular input[type="file"] { padding: var(--abstand-3); }
+.formular input[type="file"]::file-selector-button {
+  min-height: 36px;
+  margin-right: var(--abstand-3);
+  padding: 0 var(--abstand-4);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--radius-pille);
+  background: var(--farbe-feld);
+  color: var(--farbe-text);
   font: inherit;
 }
-.fehler { color: var(--farbe-fehler); }
-.erfolg { padding: .6rem 1rem; border-radius: .6rem; background: var(--farbe-hinweis); }
-.erfolg:empty { display: none; }
-.fehler:empty { display: none; }
+.formular .knopf { margin-top: var(--abstand-3); }
+.fehler { margin: 0; color: var(--farbe-fehler); }
+.erfolg { margin: 0; padding: var(--abstand-3) var(--abstand-4); border-radius: var(--radius-karte); background: var(--farbe-hinweis); }
+.erfolg:empty, .fehler:empty { display: none; }
+
+/* Einstellungen */
+
+.einstellungen h1 { margin-bottom: var(--abstand-5); }
+.einstellungen-titel { margin: var(--abstand-6) 0 var(--abstand-3); font-family: var(--schrift-text); }
+.einstellungen .umschalter { margin-bottom: var(--abstand-3); }
+.notiz { margin: var(--abstand-3) 0 0; color: var(--farbe-neben); font-size: var(--text-s); }
+.einstellungen-text { margin: var(--abstand-3) 0; }
+.einstellungen .hinweis-zeile { margin: var(--abstand-3) 0 0; }
+
+.wahl-liste { border-top: 1px solid var(--farbe-linie); }
+.wahl-zeile {
+  display: flex;
+  align-items: center;
+  gap: var(--abstand-4);
+  width: 100%;
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--farbe-linie);
+  border-radius: 0;
+  background: none;
+  color: var(--farbe-text);
+  text-align: left;
+}
+.wahl-name { flex: 1; font: 400 var(--text-l)/1.3 var(--schrift-serif); }
+.wahl-name small { margin-left: var(--abstand-2); color: var(--farbe-neben); font: var(--text-s) var(--schrift-text); }
+.wahl-zeile > .zeichen { width: 20px; height: 20px; color: var(--farbe-akzent); visibility: hidden; }
+.wahl-zeile[aria-pressed="true"] > .zeichen { visibility: visible; }
+
+/* Zwei Farbpunkte je Schema, der zweite liegt halb über dem ersten */
+.farbpunkte { display: flex; }
+.farbpunkte span { width: 26px; height: 26px; border: 2px solid var(--farbe-grund); border-radius: 50%; }
+.farbpunkte span + span { margin-left: -10px; }
+.farbpunkte.salbei span:first-child { background: var(--vorschau-salbei-1); }
+.farbpunkte.salbei span:last-child { background: var(--vorschau-salbei-2); }
+.farbpunkte.terrakotta span:first-child { background: var(--vorschau-terrakotta-1); }
+.farbpunkte.terrakotta span:last-child { background: var(--vorschau-terrakotta-2); }
+.farbpunkte.pflaume span:first-child { background: var(--vorschau-pflaume-1); }
+.farbpunkte.pflaume span:last-child { background: var(--vorschau-pflaume-2); }
+
+.einstellungen-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--abstand-4);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--abstand-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--farbe-linie);
+  border-radius: 0;
+  background: none;
+  color: var(--farbe-text);
+  font-size: var(--text-m);
+  text-align: left;
+}
+.einstellungen-titel + .einstellungen-zeile { border-top: 1px solid var(--farbe-linie); }
+.einstellungen-zeile .wert { color: var(--farbe-neben); font-size: var(--text-s); text-align: right; }
+.einstellungen-zeile .wert.gut { color: var(--farbe-akzent); }
+.einstellungen-zeile .wert.fehler { color: var(--farbe-fehler); }
+.einstellungen-zeile.gefahr { color: var(--farbe-fehler); }
+
+.aufklappen > summary { cursor: pointer; list-style: none; color: var(--farbe-akzent); }
+.aufklappen > summary::-webkit-details-marker { display: none; }
+.aufklappen > summary .zeichen { width: 18px; height: 18px; transition: transform .2s; }
+.aufklappen[open] > summary .zeichen { transform: rotate(180deg); }
+.aufklappen[open] > .formular { padding-bottom: var(--abstand-4); border-bottom: 1px solid var(--farbe-linie); }
 
 /* Kochen: Übersicht „Am Herd“ */
 
