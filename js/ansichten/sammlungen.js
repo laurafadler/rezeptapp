@@ -8,7 +8,8 @@ import { rezeptKarte } from './karte.js';
 const anzahlText = (zahl) => (zahl === 1 ? '1 Rezept' : `${zahl} Rezepte`);
 const titelText = ({ name, symbol }) => (symbol ? `${symbol} ${name}` : name);
 
-async function ladeAlle() {
+/** Alle Sammlungen, „Favoriten“ zuerst. */
+export async function ladeAlleSammlungen() {
   const [rezepte, definitionen, zutaten] = await Promise.all([ladeRezepte(), ladeSammlungen(), ladeZutaten()]);
   const favoriten = {
     name: 'Favoriten', symbol: '❤️', rezepte: rezepte.filter(({ favorit }) => favorit).map(({ id }) => id),
@@ -25,7 +26,7 @@ function sammlungsKarte(sammlung) {
 }
 
 export async function sammlungenAnsicht() {
-  const sammlungen = await ladeAlle();
+  const sammlungen = await ladeAlleSammlungen();
   return {
     titel: 'Sammlungen',
     inhalt: [
@@ -39,7 +40,7 @@ export async function sammlungenAnsicht() {
 }
 
 export async function sammlungAnsicht(name) {
-  const sammlung = (await ladeAlle()).find((eintrag) => eintrag.name === name);
+  const sammlung = (await ladeAlleSammlungen()).find((eintrag) => eintrag.name === name);
   const zurueck = zurueckLink('#/sammlungen', 'Alle Sammlungen');
   if (!sammlung) {
     return {

@@ -29,7 +29,11 @@ export function pruefeSammlungen(sammlungen, { zutaten = null, ids = null } = {}
     else if (namen.has(sammlung.name)) fehler.push(`${ort}: Name kommt doppelt vor`);
     namen.add(sammlung?.name);
 
-    const { regel, rezepte } = sammlung ?? {};
+    const { regel, rezepte, zeitraum } = sammlung ?? {};
+    const tag = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+    if (zeitraum !== undefined && !(tag.test(zeitraum?.von) && tag.test(zeitraum?.bis))) {
+      fehler.push(`${ort}: zeitraum braucht von und bis im Format „MM-TT“, z. B. „12-01“`);
+    }
     if ((regel === undefined) === (rezepte === undefined)) {
       fehler.push(`${ort}: braucht entweder regel oder rezepte`);
     } else if (rezepte !== undefined) {
@@ -75,7 +79,8 @@ function automatische(rezepte, eigene, zutaten) {
 }
 
 /**
- * Alle Sammlungen mit mindestens einem Rezept: { name, symbol, rezepte, titelrezept }.
+ * Alle Sammlungen mit mindestens einem Rezept: { name, symbol, zeitraum, automatisch, rezepte, titelrezept }.
+ * automatisch: Sie füllt sich nach einer Regel selbst.
  * Fehlerhafte Einträge werden übergangen, damit die übrigen trotzdem erscheinen.
  */
 export function bildeSammlungen(rezepte, definitionen, zutaten) {
@@ -83,9 +88,11 @@ export function bildeSammlungen(rezepte, definitionen, zutaten) {
   const nachId = new Map(rezepte.map((rezept) => [rezept.id, rezept]));
   const schonGezeigt = new Set();
   return [...eigene, ...automatische(rezepte, eigene, zutaten)]
-    .map(({ name, symbol = null, regel, rezepte: ids }) => ({
+    .map(({ name, symbol = null, zeitraum = null, regel, rezepte: ids }) => ({
       name,
       symbol,
+      zeitraum,
+      automatisch: Boolean(regel),
       rezepte: regel ? rezepte.filter((rezept) => passt(rezept, regel, zutaten)) : ids.map((id) => nachId.get(id)).filter(Boolean),
     }))
     .filter((sammlung) => sammlung.rezepte.length > 0)

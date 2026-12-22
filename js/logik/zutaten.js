@@ -11,6 +11,16 @@ export const gehoertDazu = (schluessel, gesucht, zutaten) =>
 export const symbolVon = (schluessel, zutaten) =>
   zutaten[schluessel]?.symbol ?? zutaten[ueberkategorieVon(schluessel, zutaten)]?.symbol ?? null;
 
+/** Emoji für ein Rezept ohne Foto: das der ersten Zutat mit Emoji, Grundzutaten wie Salz zuletzt. */
+export function hauptSymbol(rezept, zutaten) {
+  const reihenfolge = [...rezept.zutaten].sort((a, b) => Boolean(zutaten[a.zutat]?.grundzutat) - Boolean(zutaten[b.zutat]?.grundzutat));
+  for (const { zutat } of reihenfolge) {
+    const symbol = symbolVon(zutat, zutaten);
+    if (symbol) return symbol;
+  }
+  return '🍽️';
+}
+
 /** Fehler in den Überkategorien als Liste von Texten. */
 export function pruefeZutaten(zutaten) {
   return Object.entries(zutaten).flatMap(([schluessel, { gehoertZu }]) => {

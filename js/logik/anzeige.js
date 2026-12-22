@@ -28,6 +28,24 @@ export function zeitText(minuten) {
   return teile.join(' ');
 }
 
+const SUESS = ['Dessert', 'Kuchen', 'Süßes'];
+
+/** Süß ist, was einen dieser Tags trägt, egal in welcher Art. */
+export const istSuess = (rezept) => Object.values(rezept.tags).flat().some((tag) => SUESS.includes(tag));
+
+/**
+ * Kurze Merkmale für Listen und Kacheln, z. B. ["45 Min.", "vegetarisch"] oder ["süß", "1 Std. 10 Min."].
+ * Die Oberfläche setzt sie in Großbuchstaben.
+ */
+export function merkmale(rezept) {
+  const zeit = zeitText(rezept.zeit.gesamt);
+  const dauer = zeit !== '' && rezept.zeit.geschaetzt ? `ca. ${zeit}` : zeit;
+  if (istSuess(rezept)) return ['süß', dauer].filter(Boolean);
+  const ernaehrung = rezept.tags.ernaehrung ?? [];
+  const art = ernaehrung.includes('vegan') ? 'vegan' : ernaehrung[0] ?? rezept.tags.gericht?.[0];
+  return [dauer, art].filter(Boolean);
+}
+
 const gradText = ({ wert, einheit }) => `${zahlText(wert)}${GESCHUETZTES_LEERZEICHEN}°${einheit}`;
 
 /** Restzeit eines Timers, z. B. „11:32“ oder „1:05:00“. Rundet auf, damit 0:00 erst beim Klingeln erscheint. */

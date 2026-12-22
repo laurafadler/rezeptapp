@@ -16,6 +16,7 @@ import { einrichtenAnsicht } from './ansichten/einrichten.js';
 import { element, zurueckLink } from './ansichten/element.js';
 import { kochenAnsicht } from './ansichten/kochen.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
+import { rezepteAnsicht } from './ansichten/rezepte.js';
 import { sammlungAnsicht, sammlungenAnsicht } from './ansichten/sammlungen.js';
 import { startAnsicht } from './ansichten/start.js';
 import { aktualisiereRahmen } from './ansichten/rahmen.js';
@@ -72,7 +73,11 @@ function waehleAnsicht() {
   if (kochen) return kochenAnsicht(kochen[1]);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
   if (treffer) return rezeptAnsicht(treffer[1], zurueckLink(herkunft, sammlungAus(herkunft) || undefined));
-  herkunft = location.hash === '#/rezepte' ? '#/rezepte' : '#/';
+  if (location.hash === '#/rezepte') {
+    herkunft = '#/rezepte';
+    return rezepteAnsicht();
+  }
+  herkunft = '#/';
   return startAnsicht();
 }
 
@@ -163,7 +168,7 @@ async function zeigeMeldungen() {
     const text = abgleichFehler.art ? abgleichFehler.message : 'Der Abgleich mit GitHub hat nicht geklappt.';
     zeilen.push(element('p', {}, `${text} Schon geladene Rezepte bleiben lesbar.`,
       ['schluessel', 'zugriff'].includes(abgleichFehler.art)
-        ? element('a', { href: '#/einrichten' }, 'Neuen Schlüssel eingeben')
+        ? element('a', { href: '#/einstellungen' }, 'Neuen Schlüssel eingeben')
         : null));
   }
   const fehlerhaft = await ladeFehlerhafte().catch(() => []);

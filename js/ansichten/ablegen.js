@@ -66,7 +66,7 @@ export async function ablegenAnsicht() {
           ? element('p', {}, 'Füge einen Link oder Text ein, hänge Screenshots an oder beides. '
             + 'Was du zusammen ablegst, gehört zu einem Rezept.')
           : element('p', {}, 'Zum Ablegen muss dieses Gerät erst eingerichtet sein.'),
-        istEingerichtet() ? formular() : element('a', { href: '#/einrichten' }, 'Zum Einrichten')),
+        istEingerichtet() ? formular() : element('a', { href: '#/einstellungen' }, 'Zu den Einstellungen')),
     ],
   };
 }

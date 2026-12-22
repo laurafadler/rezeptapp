@@ -221,6 +221,128 @@ button:disabled { opacity: .5; cursor: default; }
   main { padding-top: calc(env(safe-area-inset-top) + 40px); }
 }
 
+/* Bausteine */
+
+/* Rezeptbild, ohne Foto das Emoji der Hauptzutat auf farbiger Fläche */
+.bildflaeche {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-bild);
+  background: var(--farbe-kachel);
+  container-type: inline-size;
+}
+.bildflaeche .bild { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.bild-symbol { font-size: clamp(22px, 24cqi, 72px); line-height: 1; }
+
+/* Runder Knopf mit Symbol, z. B. Einstellungen */
+.rund {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tippflaeche);
+  height: var(--tippflaeche);
+  padding: 0;
+  border: 1px solid var(--farbe-linie);
+  border-radius: 50%;
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+}
+.rund .zeichen { width: 20px; height: 20px; }
+
+/* Link, der wie ein Knopf aussieht */
+a.knopf, button.knopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--abstand-2);
+  min-height: var(--tippflaeche);
+  padding: 0 var(--abstand-5);
+  border: 1px solid var(--farbe-akzent);
+  border-radius: var(--radius-pille);
+  background: var(--farbe-akzent);
+  color: var(--farbe-auf-akzent);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.knopf .zeichen, button.knopf .zeichen { width: 18px; height: 18px; }
+
+.hinweis-zeile {
+  padding: var(--abstand-3) var(--abstand-4);
+  border-radius: var(--radius-karte);
+  background: var(--farbe-hinweis);
+  font-size: var(--text-s);
+}
+
+/* Merkmale unter Rezepttiteln: „45 MIN. · VEGETARISCH“ */
+.merkmale {
+  margin: var(--abstand-1) 0 0;
+  color: var(--farbe-neben);
+  font-size: var(--text-klein);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+/* Start */
+
+.start-kopf {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--abstand-4);
+  margin-bottom: var(--abstand-5);
+  padding-bottom: var(--abstand-5);
+  border-bottom: 1px solid var(--farbe-linie);
+}
+.start-kopf .label { margin: 0 0 var(--abstand-1); }
+.start-kopf h1 { margin: 0; font-size: var(--titel-xl); line-height: 1.1; }
+.unterzeile { margin: var(--abstand-1) 0 0; color: var(--farbe-neben); font: italic var(--text-m)/1.4 var(--schrift-serif); }
+
+.ideen > li { border-bottom: 1px solid var(--farbe-linie); }
+.idee-zeile { display: flex; align-items: center; gap: var(--abstand-4); padding: var(--abstand-4) 0; cursor: pointer; }
+.idee.offen .idee-zeile { align-items: baseline; cursor: auto; }
+.nummer { flex: none; width: 1.5em; color: var(--farbe-akzent); font: var(--text-s) var(--schrift-serif); }
+.idee-text { flex: 1; min-width: 0; }
+.idee-titel { color: var(--farbe-text); font: 400 var(--titel-zeile)/1.25 var(--schrift-serif); text-decoration: none; }
+.idee.offen .idee-titel { font-size: var(--titel-s); }
+.idee-klein { flex: none; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-bild); background: none; }
+.idee-klein .bildflaeche { width: 100%; height: 100%; aspect-ratio: auto; }
+.idee-bild { position: relative; margin-top: var(--abstand-2); cursor: pointer; touch-action: pan-y; user-select: none; }
+.idee-bild .bildflaeche { height: 180px; aspect-ratio: auto; }
+.idee-bild img { pointer-events: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+.punkte {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  display: flex;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: var(--radius-pille);
+  background: var(--farbe-flaeche);
+  transform: translateX(-50%);
+}
+.punkte span { width: 6px; height: 6px; border-radius: 3px; background: var(--farbe-linie); }
+.punkte .aktiv { width: 18px; background: var(--farbe-akzent); }
+
+.anlass {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--abstand-3);
+  min-height: 60px;
+  border-bottom: 1px solid var(--farbe-linie);
+  color: var(--farbe-text);
+  font: var(--text-l) var(--schrift-serif);
+  text-decoration: none;
+}
+.anlass em { color: var(--farbe-neben); }
+
+@media (min-width: 900px) {
+  .idee-bild .bildflaeche { height: 280px; }
+}
+
 /* ---------- Seiten aus der Zeit vor dem Umbau, werden Schritt für Schritt ersetzt ---------- */
 
 /* Startseite */
@@ -450,18 +572,6 @@ button:disabled { opacity: .5; cursor: default; }
 /* Favoriten und Kochmodus */
 
 .aktionen { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
-a.knopf {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: .5rem 1rem;
-  border: 1px solid var(--farbe-akzent);
-  border-radius: .6rem;
-  background: var(--farbe-akzent);
-  color: var(--farbe-grund);
-  font-weight: 600;
-  text-decoration: none;
-}
 .karte { position: relative; }
 .herz {
   position: absolute;

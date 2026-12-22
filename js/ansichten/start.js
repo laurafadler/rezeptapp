@@ -1,194 +1,120 @@
-// Startseite: Suche, Filter, Sortierung und Karten mit Bild, Titel und Zeit.
+// Start: „Heute“ mit drei Ideen für den Tag, die Anlass-Zeile und der Weg zu den Einstellungen.
 
-import { istEingerichtet, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
-import { FILTER_ARTEN, SORTIERUNGEN, findeRezepte, zufaelliges } from '../logik/suche.js';
-import { schalteZutat } from '../logik/zutaten.js';
-import { element, zutatSymbol } from './element.js';
-import { rezeptKarte } from './karte.js';
+import { istEingerichtet, ladeBildAdresse, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
+import { merkmale } from '../logik/anzeige.js';
+import { dreiFuerHeute, saisonSammlung } from '../logik/heute.js';
+import { hauptSymbol } from '../logik/zutaten.js';
+import { element, rezeptBild } from './element.js';
+import { ladeAlleSammlungen } from './sammlungen.js';
+import { symbol } from './symbole.js';
 
-// Bleibt erhalten, solange die App offen ist: Nach dem Zurückkommen von einem Rezept ist alles wie vorher.
-const zustand = {
-  eingabe: '',
-  gewaehlteZutaten: new Set(),
-  alleZutaten: false,
-  auswahl: Object.fromEntries(FILTER_ARTEN.map(({ art }) => [art, new Set()])),
-  sortierung: 'name',
-  filterOffen: false,
-};
+const ZAHLWORT = ['keine Ideen', 'eine Idee', 'zwei Ideen', 'drei Ideen'];
 
-const anzahlGewaehlt = () => Object.values(zustand.auswahl).reduce((summe, werte) => summe + werte.size, 0);
+// Welche Zeile aufgeklappt ist, bleibt erhalten, solange die App offen ist.
+let offen = 0;
 
-function kopf() {
-  return element('header', { className: 'kopf' },
-    element('h1', {}, 'Rezepte'),
-    element('nav', {},
-      element('a', { href: '#/sammlungen' }, 'Sammlungen'),
-      element('a', { href: '#/einrichten' }, 'Einrichten')));
+function kopf(datum, anzahl) {
+  const wochentag = datum.toLocaleDateString('de-DE', { weekday: 'long' });
+  const tag = datum.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+  return element('header', { className: 'start-kopf' },
+    element('div', {},
+      element('p', { className: 'label' }, `${wochentag} · ${tag}`),
+      element('h1', {}, 'Heute'),
+      element('p', { className: 'unterzeile' }, `${ZAHLWORT[anzahl]} für deine Küche`)),
+    element('a', { className: 'rund', href: '#/einstellungen', ariaLabel: 'Einstellungen' }, symbol('einstellungen')));
 }
 
-function suchBereich(rezepte, zutaten) {
-  const feld = element('input', {
-    type: 'search', id: 'suche', value: zustand.eingabe, autocomplete: 'off', enterKeyHint: 'search',
-    placeholder: 'Titel oder Zutaten, z. B. feta spinat',
+/** Wischen nach links oder rechts ruft weiter(1) oder weiter(-1), kurzes Antippen tippen(). */
+function beiWischen(flaeche, weiter, tippen) {
+  let start = null;
+  flaeche.addEventListener('pointerdown', (ereignis) => { start = ereignis; });
+  flaeche.addEventListener('pointercancel', () => { start = null; });
+  flaeche.addEventListener('pointerup', (ereignis) => {
+    if (!start) return;
+    const dx = ereignis.clientX - start.clientX;
+    const dy = ereignis.clientY - start.clientY;
+    start = null;
+    // Erst nach dem Klick, den die Maus beim Loslassen auslöst, sonst träfe er die neu gezeichnete Liste
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) setTimeout(() => weiter(dx < 0 ? 1 : -1));
+    else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) tippen();
   });
-  const filterKnopf = element('button', { type: 'button', className: 'filter-knopf' });
-  const sortierung = element('select', { id: 'sortierung' },
-    ...SORTIERUNGEN.map(({ wert, name }) => element('option', { value: wert, selected: wert === zustand.sortierung }, name)));
-  const kacheln = element('div', { className: 'kacheln', id: 'kacheln' });
-  const sortenPlatz = element('div', { className: 'sorten' });
-  const alleKnopf = element('button', { type: 'button', className: 'alle-zutaten' });
-  const zutatenReihe = element('section', { className: 'zutaten-wahl' },
-    element('div', { className: 'treffer' }, element('h2', {}, 'Was hast du da?'), alleKnopf), kacheln, sortenPlatz);
-  const zufall = element('button', { type: 'button' }, 'Überrasch mich');
-  const filter = element('div', { className: 'filter', id: 'filter' });
-  const zuruecksetzen = element('button', { type: 'button', className: 'zuruecksetzen' }, 'Suche und Filter zurücksetzen');
-  const anzahl = element('p', { className: 'neben', ariaLive: 'polite' });
-  const liste = element('ul', { className: 'karten' });
-  const leer = element('p', { className: 'status' }, 'Keine passenden Rezepte gefunden.');
-  let gefunden = [];
+}
 
-  const zeichneKacheln = (liste) => {
-    const fokus = zutatenReihe.contains(document.activeElement) ? document.activeElement.dataset.zutat : null;
-    const waehle = (zutat) => {
-      zustand.gewaehlteZutaten = schalteZutat(zustand.gewaehlteZutaten, zutat, zutaten);
-      aktualisiere();
-    };
-    kacheln.replaceChildren(...liste.map(({ zutat, name, symbol, gewaehlt, anzahl: zahl }) => {
-      const knopf = element('button', { type: 'button', className: 'kachel', ariaPressed: String(gewaehlt) },
-        zutatSymbol(symbol, name), element('span', {}, name), ' ', element('small', {}, String(zahl)));
-      knopf.dataset.zutat = zutat;
-      knopf.addEventListener('click', () => {
-        waehle(zutat);
-        kacheln.scrollLeft = 0; // Gewählte stehen vorn
-      });
-      return knopf;
-    }));
-    // Gewählte Überkategorien lassen sich darunter eingrenzen: Käse → Feta
-    sortenPlatz.replaceChildren(...liste.filter(({ sorten }) => sorten.length > 0).map(({ name, sorten }) =>
-      element('div', { className: 'chips', role: 'group', ariaLabel: `${name} eingrenzen` },
-        element('span', { className: 'neben' }, `${name}:`),
-        ...sorten.map((sorte) => {
-          const knopf = element('button', { type: 'button', className: 'chip', ariaPressed: String(sorte.gewaehlt) },
-            sorte.name, ' ', element('small', {}, String(sorte.anzahl)));
-          knopf.dataset.zutat = sorte.zutat;
-          knopf.addEventListener('click', () => waehle(sorte.zutat));
-          return knopf;
-        }))));
-    zutatenReihe.hidden = liste.length === 0;
-    kacheln.classList.toggle('alle', zustand.alleZutaten);
-    alleKnopf.textContent = zustand.alleZutaten ? 'Weniger zeigen' : 'Alle zeigen';
-    alleKnopf.ariaExpanded = String(zustand.alleZutaten);
-    if (fokus) zutatenReihe.querySelector(`[data-zutat="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
+function ideenListe(rezepte, zutaten) {
+  const liste = element('ol', { className: 'ideen', ariaLabel: 'Ideen für heute' });
+  offen = Math.min(offen, rezepte.length - 1);
+
+  const zeichne = (fokus = false) => {
+    liste.replaceChildren(...rezepte.map((rezept, i) => zeile(rezept, i)));
+    if (fokus) liste.querySelector('.offen .idee-titel')?.focus({ preventScroll: true });
+  };
+  const klappeAuf = (i, fokus) => {
+    offen = (i + rezepte.length) % rezepte.length;
+    zeichne(fokus);
   };
 
-  const zeichneFilter = (knoepfe) => {
-    // Nach dem Neuzeichnen soll der Fokus auf demselben Knopf bleiben (wichtig für die Tastatur)
-    const fokus = filter.contains(document.activeElement) ? document.activeElement.dataset.schluessel : null;
-    filter.replaceChildren(...knoepfe.map(({ art, name, knoepfe: werte }) =>
-      element('div', { className: 'filter-gruppe' },
-        element('h3', {}, name),
-        element('div', { className: 'chips' }, ...werte.map(({ wert, name: text, gewaehlt, anzahl: zahl }) => {
-          const knopf = element('button', {
-            type: 'button', className: 'chip', ariaPressed: String(gewaehlt), disabled: zahl === 0 && !gewaehlt,
-          }, text, ' ', element('small', {}, String(zahl)));
-          knopf.dataset.schluessel = `${art}:${wert}`;
-          knopf.addEventListener('click', () => {
-            const werteDerArt = zustand.auswahl[art];
-            if (werteDerArt.has(wert)) werteDerArt.delete(wert);
-            else werteDerArt.add(wert);
-            aktualisiere();
-          });
-          return knopf;
-        })))));
-    if (fokus) filter.querySelector(`[data-schluessel="${CSS.escape(fokus)}"]`)?.focus();
+  const zeile = (rezept, i) => {
+    const bild = rezeptBild(ladeBildAdresse(rezept), hauptSymbol(rezept, zutaten));
+    const text = element('div', { className: 'idee-text' },
+      element('a', { className: 'idee-titel', href: `#/rezept/${rezept.id}` }, rezept.titel),
+      element('p', { className: 'merkmale' }, merkmale(rezept).join(' · ')));
+    const nummer = element('span', { className: 'nummer', ariaHidden: 'true' }, String(i + 1).padStart(2, '0'));
+
+    if (i === offen) {
+      const punkte = element('div', { className: 'punkte', ariaHidden: 'true' },
+        ...rezepte.map((_, j) => element('span', { className: j === offen ? 'aktiv' : '' })));
+      const gross = element('div', { className: 'idee-bild' }, bild, rezepte.length > 1 ? punkte : null);
+      beiWischen(gross, (richtung) => klappeAuf(offen + richtung, false), () => { location.hash = `#/rezept/${rezept.id}`; });
+      return element('li', { className: 'idee offen' }, gross, element('div', { className: 'idee-zeile' }, nummer, text));
+    }
+
+    const klein = element('button', { type: 'button', className: 'idee-klein', ariaLabel: `${rezept.titel}: Bild zeigen` }, bild);
+    const eintrag = element('li', { className: 'idee' }, element('div', { className: 'idee-zeile' }, nummer, text, klein));
+    // Die ganze Zeile klappt auf, nur der Titel öffnet das Rezept
+    eintrag.addEventListener('click', (ereignis) => {
+      if (!ereignis.target.closest('a')) klappeAuf(i, ereignis.target.closest('button') !== null);
+    });
+    return eintrag;
   };
 
-  const aktualisiere = () => {
-    const ergebnis = findeRezepte(rezepte, zustand, zutaten);
-    gefunden = ergebnis.rezepte;
-    zeichneKacheln(ergebnis.kacheln);
-    zeichneFilter(ergebnis.knoepfe);
-    const gewaehlt = anzahlGewaehlt();
-    filterKnopf.textContent = gewaehlt === 0 ? 'Filter' : `Filter (${gewaehlt})`;
-    filterKnopf.ariaExpanded = String(zustand.filterOffen);
-    filter.hidden = !zustand.filterOffen;
-    zuruecksetzen.hidden = gewaehlt === 0 && zustand.gewaehlteZutaten.size === 0 && zustand.eingabe.trim() === '';
-    zufall.disabled = gefunden.length === 0;
-    anzahl.textContent = gefunden.length === rezepte.length
-      ? `${rezepte.length} Rezepte`
-      : `${gefunden.length} von ${rezepte.length} Rezepten`;
-    liste.replaceChildren(...gefunden.map(rezeptKarte));
-    liste.hidden = gefunden.length === 0;
-    leer.hidden = gefunden.length > 0;
-  };
+  zeichne();
+  return liste;
+}
 
-  feld.addEventListener('input', () => {
-    zustand.eingabe = feld.value;
-    aktualisiere();
-  });
-  // Eingabetaste schließt die Tastatur am Handy, damit man die Treffer sieht
-  feld.addEventListener('keydown', (ereignis) => {
-    if (ereignis.key === 'Enter') feld.blur();
-  });
-  alleKnopf.setAttribute('aria-controls', 'kacheln');
-  alleKnopf.addEventListener('click', () => {
-    zustand.alleZutaten = !zustand.alleZutaten;
-    aktualisiere();
-  });
-  filterKnopf.setAttribute('aria-controls', 'filter');
-  filterKnopf.addEventListener('click', () => {
-    zustand.filterOffen = !zustand.filterOffen;
-    aktualisiere();
-  });
-  sortierung.addEventListener('change', () => {
-    zustand.sortierung = sortierung.value;
-    aktualisiere();
-  });
-  zufall.addEventListener('click', () => {
-    const rezept = zufaelliges(gefunden, Math.random());
-    if (rezept) location.hash = `#/rezept/${rezept.id}`;
-  });
-  zuruecksetzen.addEventListener('click', () => {
-    zustand.eingabe = '';
-    feld.value = '';
-    zustand.gewaehlteZutaten.clear();
-    Object.values(zustand.auswahl).forEach((werte) => werte.clear());
-    aktualisiere();
-    filterKnopf.focus({ preventScroll: true }); // nicht ins Suchfeld, sonst springt am Handy die Tastatur auf
-  });
-
-  aktualisiere();
-  return [
-    element('div', { className: 'suche' },
-      element('label', { className: 'unsichtbar', htmlFor: 'suche' }, 'Rezepte durchsuchen'),
-      feld,
-      zutatenReihe,
-      element('div', { className: 'werkzeuge' },
-        filterKnopf,
-        element('label', { className: 'unsichtbar', htmlFor: 'sortierung' }, 'Sortieren'),
-        sortierung,
-        zufall),
-      filter),
-    element('div', { className: 'treffer' }, anzahl, zuruecksetzen),
-    liste,
-    leer,
-  ];
+function anlassZeile(sammlung) {
+  if (!sammlung) return null;
+  const { name, rezepte } = sammlung;
+  return element('a', { className: 'anlass', href: `#/sammlung/${encodeURIComponent(name)}` },
+    element('span', {}, `Bald ist ${name}`, element('em', {}, ` · ${rezepte.length} Rezepte`)),
+    symbol('pfeil'));
 }
 
 export async function startAnsicht() {
-  const [rezepte, zutaten] = await Promise.all([ladeRezepte(), ladeZutaten()]);
+  const heute = new Date();
+  const [rezepte, zutaten, sammlungen] = await Promise.all([ladeRezepte(), ladeZutaten(), ladeAlleSammlungen()]);
+  const ideen = dreiFuerHeute(rezepte, heute);
+
+  let inhalt;
+  if (rezepte.length === 0 && laeuftAbgleich()) {
+    inhalt = [element('p', { className: 'status' }, 'Rezepte werden geladen …')];
+  } else if (rezepte.length === 0) {
+    inhalt = [
+      element('p', { className: 'status' }, 'Noch keine Rezepte. Leg dein erstes über „Ablegen“ an.'),
+      element('a', { className: 'knopf', href: '#/ablegen' }, symbol('plus'), 'Ablegen'),
+    ];
+  } else {
+    inhalt = [ideenListe(ideen, zutaten), anlassZeile(saisonSammlung(sammlungen, heute))];
+  }
+
   return {
-    titel: 'Rezepte',
+    titel: 'Heute',
     inhalt: [
-      kopf(),
+      kopf(heute, ideen.length),
       istEingerichtet()
-        ? ''
-        : element('p', { className: 'neben' },
-          'Das sind erfundene Beispiele. Deine eigenen Rezepte erscheinen, sobald du unter „Einrichten“ den Zugangsschlüssel eingibst.'),
-      ...(rezepte.length === 0
-        ? [element('p', { className: 'status' },
-          laeuftAbgleich() ? 'Rezepte werden geladen …' : 'Noch keine Rezepte vorhanden.')]
-        : suchBereich(rezepte, zutaten)),
-    ],
+        ? null
+        : element('p', { className: 'hinweis-zeile' }, 'Das sind erfundene Beispiele. Deine eigenen Rezepte erscheinen, sobald du ',
+          element('a', { href: '#/einstellungen' }, 'den Zugangsschlüssel eingibst'), '.'),
+      ...inhalt,
+    ].filter(Boolean),
   };
 }
