@@ -14,7 +14,7 @@
 import { ablegenAnsicht } from './ansichten/ablegen.js';
 import { einrichtenAnsicht } from './ansichten/einrichten.js';
 import { element } from './ansichten/element.js';
-import { kochenAnsicht } from './ansichten/kochen.js';
+import { kochenUebersicht, kochmodusAnsicht } from './ansichten/kochen.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
 import { rezepteAnsicht } from './ansichten/rezepte.js';
 import { sammlungAnsicht, sammlungenAnsicht } from './ansichten/sammlungen.js';
@@ -67,11 +67,11 @@ function waehleAnsicht() {
   }
   if (location.hash === '#/sammlungen') return sammlungenAnsicht();
   if (location.hash === '#/einrichten' || location.hash === '#/einstellungen') return einrichtenAnsicht(nachWechsel);
-  if (location.hash === '#/kochen') return platzhalter('Am Herd', 'Gerade ist nichts am Herd.');
+  if (location.hash === '#/kochen') return kochenUebersicht(zeige);
   if (location.hash === '#/einkauf') return platzhalter('Einkauf', 'Die Einkaufslisten kommen bald.');
   if (location.hash === '#/ablegen') return ablegenAnsicht();
   const kochen = location.hash.match(/^#\/kochen\/([a-z0-9-]+)$/);
-  if (kochen) return kochenAnsicht(kochen[1]);
+  if (kochen) return kochmodusAnsicht(kochen[1]);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
   if (treffer) return rezeptAnsicht(treffer[1], herkunft);
   if (location.hash === '#/rezepte') {
