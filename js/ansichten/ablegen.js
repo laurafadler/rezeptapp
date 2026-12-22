@@ -60,7 +60,7 @@ export async function ablegenAnsicht() {
   return {
     titel: 'Ablegen',
     inhalt: [
-      element('a', { className: 'zurueck', href: '#/rezepte' }, symbol('zurueck'), 'Rezepte'),
+      element('a', { className: 'zurueck', href: '#/neu' }, symbol('zurueck'), 'Neues Rezept'),
       element('h1', {}, 'Ablegen'),
       istEingerichtet()
         ? element('p', { className: 'einstellungen-text' }, 'Füge einen Link oder Text ein, hänge Screenshots an oder beides. '

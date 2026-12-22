@@ -1,6 +1,6 @@
 // Rezeptseite: großes Bild, Eckdaten, Zutaten mit Portionsrechner, Schritte mit Timer, Notizen und Quelle.
 
-import { ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit } from '../daten.js';
+import { istEingerichtet, ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit } from '../daten.js';
 import { kurzTitel, mengeText, restText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
 import { restVon, timerVon } from '../logik/timer.js';
@@ -149,8 +149,10 @@ function notizenBereich(rezept) {
 }
 
 function quelleZeile({ typ, name, url }) {
+  // Eigene Rezepte ohne Angabe: keine Zeile
+  if (typ === 'eigenes' && name === '' && url === '') return null;
   const ort = QUELLEN[typ] ?? '';
-  const text = name && ort ? `${name} auf ${ort}` : name || ort || typ;
+  const text = name && ort ? `${name} auf ${ort}` : name || ort || (typ === 'eigenes' ? 'Link' : typ);
   return element('p', { className: 'quelle' }, 'Quelle: ',
     istSichererLink(url) ? element('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : text);
 }
@@ -189,7 +191,12 @@ export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
     inhalt: [
       element('div', { className: 'rezept-bild' },
         rezeptBild(ladeBildAdresse(rezept), hauptSymbol(rezept, zutaten)),
-        element('div', { className: 'bild-knoepfe' }, zurueckKnopf, favoritKnopf(rezept))),
+        element('div', { className: 'bild-knoepfe' }, zurueckKnopf,
+          element('div', { className: 'bild-knoepfe-rechts' },
+            istEingerichtet()
+              ? element('a', { className: 'rund', href: `#/bearbeiten/${rezept.id}`, ariaLabel: 'Bearbeiten' }, symbol('stift'))
+              : null,
+            favoritKnopf(rezept)))),
       element('article', { className: 'rezept' },
         element('header', {},
           art.length === 0 ? null : element('p', { className: 'label art' }, art.join(' · ')),

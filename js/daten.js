@@ -4,6 +4,7 @@
 
 import { vergleiche } from './logik/abgleich.js';
 import { bereinigeListe, listenId, spieleNach } from './logik/einkauf.js';
+import { bereinigeFavoriten, favoritenDatei, spieleFavoritenNach } from './logik/favoriten.js';
 import { pruefeRezept } from './logik/pruefung.js';
 import { ergaenzeTimer } from './logik/timer.js';
 
@@ -17,12 +18,15 @@ const REPOSITORY = 'rezepte';
 const ZWEIG = 'main';
 const ABLAGE = 'eingang/handy';
 const EINKAUF = 'einkauf';
+const FAVORITEN_DATEI = 'daten/favoriten.json';
 
 // Namen im localStorage
 const ZUGANG = 'rezeptapp:zugang';
 const ABGLEICH = 'rezeptapp:abgleich';
 const ENTWURF = 'rezeptapp:ablage-entwurf';
-const FAVORITEN = 'rezeptapp:favoriten';
+const FAVORITEN = 'rezeptapp:favoriten'; // bis Version 20: nur die Liste dieses Geräts
+const FAVORITEN_STAND = 'rezeptapp:favoriten-stand';
+const FORMULAR = 'rezeptapp:formular:'; // + „neu“ oder die id: halb ausgefülltes Formular
 const TIMER = 'rezeptapp:timer';
 const KOCHEN = 'rezeptapp:kochen';
 const DARSTELLUNG = 'rezeptapp:darstellung';
@@ -114,6 +118,8 @@ export async function entferneZugang() {
   localStorage.removeItem(ABGLEICH);
   localStorage.removeItem(ENTWURF);
   localStorage.removeItem(FAVORITEN);
+  localStorage.removeItem(FAVORITEN_STAND);
+  for (const name of Object.keys(localStorage)) if (name.startsWith(FORMULAR)) localStorage.removeItem(name);
   localStorage.removeItem(TIMER);
   localStorage.removeItem(KOCHEN);
   localStorage.removeItem(EINKAUF_LISTE);
@@ -315,6 +321,10 @@ async function fuehreAbgleichDurch(beiAenderung) {
   }
 
   pruefeRunde();
+  // Favoriten zuletzt: Ein Fehler dabei soll das Laden der Rezepte nicht aufhalten
+  const favoritenSha = dateiliste.find(({ path }) => path === FAVORITEN_DATEI)?.sha ?? null;
+  if (await gleicheFavoritenAb(favoritenSha).catch((fehler) => { console.error(fehler); return false; })) beiAenderung();
+  pruefeRunde();
   localStorage.setItem(ABGLEICH, new Date().toISOString());
 }
 
@@ -410,17 +420,12 @@ async function leseGespeicherte() {
   };
 }
 
-/** Alle Rezepte, nach Titel sortiert. favorit: ob es auf diesem Gerät ein Herz hat. */
+/** Alle Rezepte, nach Titel sortiert. favorit: ob es ein Herz hat. */
 export async function ladeRezepte() {
-  const favoriten = new Set(liesListe(FAVORITEN));
+  const favoriten = new Set(aktuelleFavoriten());
   return (await ladeBestand()).rezepte.map((rezept) => ({ ...rezept, favorit: favoriten.has(rezept.id) }));
 }
 
-/** Setzt oder entfernt das Herz. Gilt bis Schritt 6 nur auf diesem Gerät. false, wenn es sich nicht speichern ließ. */
-export function setzeFavorit(id, istFavorit) {
-  const andere = liesListe(FAVORITEN).filter((eintrag) => eintrag !== id);
-  return schreibeListe(FAVORITEN, istFavorit ? [...andere, id] : andere);
-}
 
 /** Ein Rezept oder undefined, wenn es die id nicht gibt. */
 export async function ladeRezept(id) {
@@ -875,4 +880,262 @@ async function sendeListe(zugang, id, pruefeRunde) {
     return true;
   }
   throw new DatenFehler('github', 'Die Einkaufsliste ließ sich gerade nicht speichern. Die Änderungen bleiben auf dem Gerät.');
+}
+
+// ---------- Dateien im Repository schreiben ----------
+// Über die Inhalte-Schnittstelle von GitHub: Jede Änderung ist ein eigener Commit.
+// sha ist die Prüfsumme des bekannten Stands. Passt sie nicht mehr, antwortet GitHub mit 409
+// (bei fehlender Prüfsumme und vorhandener Datei mit 422), statt etwas zu überschreiben.
+
+const inhaltPfad = ({ besitzer }, datei) =>
+  `/repos/${besitzer}/${REPOSITORY}/contents/${datei.split('/').map(encodeURIComponent).join('/')}`;
+
+/** Neueste Fassung einer Datei: { sha, daten } oder beides null, wenn es sie nicht gibt. */
+async function holeDatei(zugang, datei) {
+  const antwort = await frageGithub(`${inhaltPfad(zugang, datei)}?ref=${ZWEIG}`, zugang.schluessel, { erlaubt: [404], ganz: true });
+  if (antwort.status === 404) return { sha: null, daten: null };
+  return { sha: antwort.daten.sha, daten: ausBase64(antwort.daten.content ?? '') };
+}
+
+/** Speichert eine Datei. Ergebnis: { konflikt: true } oder { sha } des neuen Stands. */
+async function schreibeDatei(zugang, datei, bytes, { sha = null, nachricht }) {
+  const antwort = await frageGithub(inhaltPfad(zugang, datei), zugang.schluessel, {
+    methode: 'PUT',
+    inhalt: { message: nachricht, content: alsBase64(bytes), branch: ZWEIG, ...(sha ? { sha } : {}) },
+    erlaubt: [409, 422],
+    ganz: true,
+  });
+  if (antwort.status === 409 || antwort.status === 422) return { konflikt: true };
+  return { sha: antwort.daten.content.sha };
+}
+
+/** Löscht eine Datei. Ergebnis: { konflikt: true } oder {} (auch wenn es sie schon nicht mehr gab). */
+async function loescheDatei(zugang, datei, { sha, nachricht }) {
+  const antwort = await frageGithub(inhaltPfad(zugang, datei), zugang.schluessel, {
+    methode: 'DELETE', inhalt: { message: nachricht, sha, branch: ZWEIG }, erlaubt: [404, 409, 422], ganz: true,
+  });
+  return antwort.status === 409 || antwort.status === 422 ? { konflikt: true } : {};
+}
+
+const alsJsonBytes = (wert) => new TextEncoder().encode(`${JSON.stringify(wert, null, 2)}\n`);
+
+/** Prüfsumme der Datei, wie dieses Gerät sie zuletzt geladen hat, oder null. */
+async function bekannterSha(speicher, datei) {
+  const schluessel = await imSpeicher(speicher, 'readonly', (ablage) => ablage.getAllKeys(alleStaende(datei))).catch(() => []);
+  return schluessel[0]?.[1] ?? null;
+}
+
+/** Legt den neuen Stand gleich lokal ab, damit er sofort zu sehen ist und der nächste Abgleich nichts lädt. */
+async function merkeLokal(speicher, datei, eintrag) {
+  await imSpeicher(speicher, 'readwrite', (ablage) => {
+    ablage.delete(alleStaende(datei));
+    if (eintrag) ablage.put({ datei, ...eintrag });
+  });
+  if (speicher === 'rezepte') bestand = null;
+  if (speicher === 'bilder') vergissBild(datei);
+}
+
+// ---------- Rezepte anlegen, ändern, löschen ----------
+
+/** Fassung des Rezepts auf diesem Gerät. Wer ein Rezept ändert, merkt sie sich, um Konflikte zu erkennen. */
+export function ladeRezeptVersion(id) {
+  return istEingerichtet() ? bekannterSha('rezepte', `${id}.json`) : Promise.resolve(null);
+}
+
+const konfliktFehler = () => new DatenFehler('konflikt',
+  'Dieses Rezept wurde inzwischen auf einem anderen Gerät geändert.');
+
+/** Lädt ein Bild hoch und überschreibt dabei eine vorhandene Fassung (das Foto stammt immer von hier). */
+async function schreibeBild(zugang, datei, bytes, nachricht) {
+  let sha = await bekannterSha('bilder', datei);
+  for (let versuch = 0; versuch < 3; versuch += 1) {
+    const ergebnis = await schreibeDatei(zugang, `rezepte/bilder/${datei}`, bytes, { sha, nachricht });
+    if (!ergebnis.konflikt) return ergebnis.sha;
+    ({ sha } = await holeDatei(zugang, `rezepte/bilder/${datei}`));
+  }
+  throw new DatenFehler('github', 'Das Foto ließ sich gerade nicht speichern.');
+}
+
+async function loescheBild(zugang, datei, nachricht) {
+  let sha = await bekannterSha('bilder', datei);
+  for (let versuch = 0; versuch < 3; versuch += 1) {
+    sha ??= (await holeDatei(zugang, `rezepte/bilder/${datei}`)).sha;
+    if (sha === null) break;
+    if (!(await loescheDatei(zugang, `rezepte/bilder/${datei}`, { sha, nachricht })).konflikt) break;
+    sha = null;
+  }
+  await merkeLokal('bilder', datei, null);
+}
+
+/**
+ * Speichert ein Rezept bei GitHub und auf dem Gerät. Gibt das gespeicherte Rezept zurück
+ * (bei neuen Rezepten kann die id ein „-2“ bekommen haben, wenn es sie inzwischen gibt).
+ * neu: true für ein neues Rezept. version: Fassung, auf der die Änderung beruht (ladeRezeptVersion).
+ * foto: undefined = Bild bleibt, Blob = neues Foto (JPEG), null = Bild entfernen.
+ * altesBild: Dateiname des bisherigen Bilds oder null.
+ * ueberschreiben: auch speichern, wenn jemand anderes das Rezept inzwischen geändert hat.
+ * Fehler mit art „konflikt“: Das Rezept wurde inzwischen geändert, nichts wurde gespeichert.
+ * Klappt nur das Foto nicht, hat der Fehler das Feld „gespeichert“ mit dem schon gespeicherten Rezept.
+ */
+export async function speichereRezept(rezept, { neu = false, version = null, foto, altesBild = null, ueberschreiben = false }) {
+  const zugang = liesZugang();
+  if (!zugang) throw new DatenFehler('eingabe', 'Zum Speichern muss dieses Gerät einen Zugangsschlüssel haben.');
+  let gespeichert = rezept;
+  let sha = null;
+
+  for (let nummer = 2; ; nummer += 1) {
+    const basis = ueberschreiben ? (await holeDatei(zugang, `rezepte/${gespeichert.id}.json`)).sha : version;
+    const ergebnis = await schreibeDatei(zugang, `rezepte/${gespeichert.id}.json`, alsJsonBytes(gespeichert), {
+      sha: basis, nachricht: `${neu ? 'Neues Rezept' : 'Rezept geändert'}: ${gespeichert.titel}`,
+    });
+    if (!ergebnis.konflikt) {
+      ({ sha } = ergebnis);
+      break;
+    }
+    // Ein neues Rezept mit dieser id gibt es schon (eben auf einem anderen Gerät angelegt): andere id nehmen
+    if (!neu || nummer > 20) throw konfliktFehler();
+    const id = `${rezept.id}-${nummer}`;
+    gespeichert = { ...rezept, id, bild: rezept.bild === null ? null : `${id}.jpg` };
+  }
+  await merkeLokal('rezepte', `${gespeichert.id}.json`, { sha, inhalt: gespeichert });
+
+  try {
+    if (foto && gespeichert.bild) {
+      const bytes = new Uint8Array(await foto.arrayBuffer());
+      const bildSha = await schreibeBild(zugang, gespeichert.bild, bytes, `Foto: ${gespeichert.titel}`);
+      await merkeLokal('bilder', gespeichert.bild, { sha: bildSha, inhalt: bytes.buffer });
+    }
+    if (altesBild && altesBild !== gespeichert.bild) await loescheBild(zugang, altesBild, `Foto entfernt: ${gespeichert.titel}`);
+  } catch (ursache) {
+    const fehler = new DatenFehler(ursache.art ?? 'github',
+      `Das Rezept ist gespeichert, das Foto aber noch nicht. ${ursache.art === 'offline' ? 'Es fehlt die Internetverbindung. ' : ''}Bitte noch einmal speichern.`);
+    fehler.gespeichert = gespeichert;
+    throw fehler;
+  }
+  return gespeichert;
+}
+
+/**
+ * Löscht ein Rezept samt Bild. version: Fassung, die gelöscht werden soll.
+ * Fehler mit art „konflikt“, wenn es inzwischen geändert wurde, außer bei trotzdem: true.
+ */
+export async function loescheRezept(rezept, { version, trotzdem = false }) {
+  const zugang = liesZugang();
+  if (!zugang) throw new DatenFehler('eingabe', 'Zum Löschen muss dieses Gerät einen Zugangsschlüssel haben.');
+  const datei = `rezepte/${rezept.id}.json`;
+  const sha = trotzdem ? (await holeDatei(zugang, datei)).sha : version;
+  if (sha !== null) {
+    const ergebnis = await loescheDatei(zugang, datei, { sha, nachricht: `Rezept gelöscht: ${rezept.titel}` });
+    if (ergebnis.konflikt) throw konfliktFehler();
+  }
+  await merkeLokal('rezepte', `${rezept.id}.json`, null);
+  if (rezept.bild) await loescheBild(zugang, rezept.bild, `Foto gelöscht: ${rezept.titel}`).catch(() => {});
+  if (aktuelleFavoriten().includes(rezept.id)) setzeFavorit(rezept.id, false);
+}
+
+/** Halb ausgefülltes Formular („neu“ oder die id des Rezepts), bleibt auch ohne Internet und nach dem Schließen. */
+export function ladeFormularEntwurf(schluessel) {
+  const entwurf = liesObjekt(FORMULAR + schluessel);
+  return Object.keys(entwurf).length === 0 ? null : entwurf;
+}
+
+/** null löscht den Entwurf. false, wenn es sich nicht speichern ließ (z. B. Speicher voll durch das Foto). */
+export function speichereFormularEntwurf(schluessel, entwurf) {
+  if (entwurf === null) {
+    try {
+      localStorage.removeItem(FORMULAR + schluessel);
+    } catch {
+      // Dann gibt es auch nichts zu löschen.
+    }
+    return true;
+  }
+  return schreibeObjekt(FORMULAR + schluessel, entwurf);
+}
+
+// ---------- Favoriten ----------
+// Gemeinsam für alle Geräte in daten/favoriten.json, abgeglichen mit Handgriffen wie die Einkaufslisten
+// (siehe logik/favoriten.js). Auf dem Gerät: { liste, sha, handgriffe } im localStorage.
+// Ohne Zugangsschlüssel bleiben sie nur auf diesem Gerät.
+
+let favoritenKette = Promise.resolve();
+let favoritenUhr = null;
+
+function liesFavoritenStand() {
+  const stand = liesObjekt(FAVORITEN_STAND);
+  if (Array.isArray(stand.liste) && Array.isArray(stand.handgriffe)) {
+    return { liste: stand.liste, sha: stand.sha ?? null, handgriffe: stand.handgriffe };
+  }
+  // Frühere Versionen: Herzen nur auf diesem Gerät. Sie werden beim nächsten Abgleich zu allen gebracht.
+  const bisher = liesListe(FAVORITEN);
+  const neu = { liste: [], sha: null, handgriffe: bisher.map((id) => ({ id, wert: true })) };
+  if (bisher.length > 0 && schreibeObjekt(FAVORITEN_STAND, neu)) localStorage.removeItem(FAVORITEN);
+  return neu;
+}
+
+const aktuelleFavoriten = () => {
+  const { liste, handgriffe } = liesFavoritenStand();
+  return spieleFavoritenNach(liste, handgriffe);
+};
+
+/** Setzt oder entfernt das Herz, auf allen Geräten. false, wenn es sich nicht speichern ließ. */
+export function setzeFavorit(id, istFavorit) {
+  const stand = liesFavoritenStand();
+  const handgriff = { id, wert: istFavorit };
+  const neu = istEingerichtet()
+    ? { ...stand, handgriffe: [...stand.handgriffe, handgriff] }
+    : { ...stand, liste: spieleFavoritenNach(stand.liste, [handgriff]) };
+  if (!schreibeObjekt(FAVORITEN_STAND, neu)) return false;
+  if (istEingerichtet()) {
+    clearTimeout(favoritenUhr);
+    favoritenUhr = setTimeout(() => gleicheFavoritenAb().catch(() => {}), 2000);
+  }
+  return true;
+}
+
+/**
+ * Holt die Favoriten von GitHub und speichert die eigenen Handgriffe. Läuft nie zweimal gleichzeitig.
+ * shaAufGithub: Prüfsumme aus der Dateiliste (null = es gibt die Datei nicht), undefined = unbekannt.
+ * Ergebnis: true, wenn sich an den Herzen etwas geändert hat.
+ */
+function gleicheFavoritenAb(shaAufGithub) {
+  const dieser = favoritenKette.then(() => fuehreFavoritenAbgleichDurch(shaAufGithub));
+  favoritenKette = dieser.catch(() => {});
+  return dieser;
+}
+
+async function fuehreFavoritenAbgleichDurch(shaAufGithub) {
+  const zugang = liesZugang();
+  if (!zugang) return false;
+  const meineRunde = runde;
+  const vorher = aktuelleFavoriten().join(',');
+  const merke = (aendere) => {
+    if (runde !== meineRunde) throw new DatenFehler('abgebrochen', 'Der Abgleich wurde abgebrochen.');
+    schreibeObjekt(FAVORITEN_STAND, aendere(liesFavoritenStand()));
+  };
+
+  if (shaAufGithub !== undefined && shaAufGithub !== liesFavoritenStand().sha) {
+    const liste = shaAufGithub === null ? [] : bereinigeFavoriten(liesJson(await frageGithub(
+      `/repos/${zugang.besitzer}/${REPOSITORY}/git/blobs/${shaAufGithub}`, zugang.schluessel, { roh: true })));
+    merke((stand) => ({ ...stand, liste, sha: shaAufGithub }));
+  }
+
+  for (let versuch = 0; liesFavoritenStand().handgriffe.length > 0; versuch += 1) {
+    if (versuch === 5) throw new DatenFehler('github', 'Die Favoriten ließen sich gerade nicht speichern.');
+    const stand = liesFavoritenStand();
+    const anzahl = stand.handgriffe.length;
+    const neu = spieleFavoritenNach(stand.liste, stand.handgriffe);
+    let sha = stand.sha;
+    if (sha === null || neu.join(',') !== stand.liste.join(',')) {
+      const ergebnis = await schreibeDatei(zugang, FAVORITEN_DATEI, alsJsonBytes(favoritenDatei(neu)), { sha, nachricht: 'Favoriten' });
+      if (ergebnis.konflikt) {
+        // Ein anderes Gerät hat inzwischen gespeichert: dessen Fassung holen und nachspielen
+        const aktuell = await holeDatei(zugang, FAVORITEN_DATEI);
+        merke((alt) => ({ ...alt, liste: aktuell.sha === null ? [] : bereinigeFavoriten(liesJson(aktuell.daten)), sha: aktuell.sha }));
+        continue;
+      }
+      ({ sha } = ergebnis);
+    }
+    merke((alt) => ({ liste: neu, sha, handgriffe: alt.handgriffe.slice(anzahl) }));
+  }
+  return aktuelleFavoriten().join(',') !== vorher;
 }

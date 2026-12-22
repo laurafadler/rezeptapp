@@ -966,3 +966,67 @@ body.mit-timer .kochmodus { padding-bottom: calc(96px + var(--timer-hoehe)); }
 body.mit-timer .koch-knoepfe { bottom: calc(var(--timer-hoehe) + env(safe-area-inset-bottom)); padding-bottom: var(--abstand-3); }
 .koch-knoepfe button { min-height: 56px; font-size: var(--text-l); }
 .koch-knoepfe button:not(.wichtig) { background: var(--farbe-flaeche); }
+
+/* Rezept anlegen und bearbeiten */
+
+.bild-knoepfe-rechts { display: flex; gap: var(--abstand-2); }
+.unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.einfuegen { margin: var(--abstand-3) 0 var(--abstand-4); }
+.einfuegen > summary { display: inline-flex; color: var(--farbe-akzent); }
+.einfuegen .anleitung { margin: 0; padding-left: var(--abstand-5); }
+.einfuegen .anleitung li + li { margin-top: var(--abstand-1); }
+.einfuegen .anweisung { min-height: 12rem; font-size: var(--text-s); }
+.entwurf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--abstand-2); margin: var(--abstand-3) 0; }
+.entwurf .text-knopf { min-height: 32px; }
+
+.rezept-formular label, .rezept-formular legend { margin-top: var(--abstand-3); font-weight: 600; }
+.rezept-formular textarea { min-height: 0; resize: none; overflow: hidden; }
+.formular-titel { margin: var(--abstand-6) 0 0; }
+.rezept-formular .notiz { margin: 0; }
+
+.foto-bereich { display: grid; gap: var(--abstand-2); }
+.foto-vorschau { aspect-ratio: 16 / 10; border-radius: var(--radius-karte); }
+.foto-knoepfe { display: flex; flex-wrap: wrap; gap: var(--abstand-2); }
+.foto-knoepfe label.pille { margin: 0; color: var(--farbe-akzent); font-weight: 400; cursor: pointer; }
+.foto-knoepfe [hidden] { display: none; }
+.foto-knoepfe .unsichtbar:focus-visible + label, .foto-knoepfe label:focus-within { outline: 2px solid var(--farbe-akzent); }
+
+.feld-paar { display: grid; grid-template-columns: 1fr 1fr; gap: var(--abstand-3); }
+.feld-paar > div { display: grid; gap: var(--abstand-2); align-content: start; }
+.feld-paar label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.zeilen { display: grid; gap: var(--abstand-2); margin: var(--abstand-2) 0; padding: 0; list-style: none; }
+.zeilen > li { display: flex; align-items: flex-start; gap: var(--abstand-2); }
+.zeilen .schritt-nummer { flex: none; width: 1.2em; padding-top: var(--abstand-2); text-align: right; }
+.zeile-feld { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.zeilen .rund.klein { width: var(--tippflaeche); height: var(--tippflaeche); border: 0; background: none; color: var(--farbe-neben); }
+.zeilen .rund.klein .zeichen { width: 16px; height: 16px; }
+.erkannt { display: block; min-height: 0; padding: 0 var(--abstand-1); color: var(--farbe-neben); font-size: var(--text-s); }
+.erkannt:empty { display: none; }
+.erkannt > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.erkannt .symbol { font-size: 15px; }
+.erkannt .symbol.buchstabe { width: 18px; height: 18px; font-size: 10px; }
+.erkannt .unbekannt { color: var(--farbe-hinweis-symbol); }
+.erkannt .original { flex-basis: 100%; }
+.dazu { justify-self: start; color: var(--farbe-akzent); }
+
+.tags { margin: 0; padding: 0; border: 0; }
+.tags legend { padding: 0; }
+.tags .pillen-umbruch { margin-top: var(--abstand-2); }
+.formular .tag-neu { width: 7.5rem; min-height: 36px; padding: 0 var(--abstand-3); border-style: dashed; border-radius: var(--radius-pille); font-size: var(--text-m); }
+
+.formular-pruefen { margin-top: var(--abstand-5); }
+.formular-pruefen[hidden] { display: none; }
+.formular-pruefen ul { margin: 0; padding: 0; list-style: none; }
+.formular-pruefen li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--abstand-2); }
+.formular-pruefen li + li { margin-top: var(--abstand-2); padding-top: var(--abstand-2); border-top: 1px solid var(--farbe-linie); }
+.formular-pruefen .pille { background: none; }
+
+.rezept-formular-rahmen { display: grid; gap: var(--abstand-3); margin-top: var(--abstand-3); }
+.rezept-formular-rahmen .fehler ul { margin: 0; padding-left: var(--abstand-5); }
+.rezept-formular-rahmen > .knopf { margin-top: var(--abstand-3); }
+.konflikt[hidden] { display: none; }
+.konflikt p { margin: 0 0 var(--abstand-3); }
+.konflikt-knoepfe { display: flex; flex-wrap: wrap; gap: var(--abstand-2); }
+.text-knopf.gefahr { display: block; margin: var(--abstand-5) auto 0; color: var(--farbe-fehler); }

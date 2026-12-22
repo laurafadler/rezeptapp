@@ -9,12 +9,15 @@
 //   #/einkauf          Einkaufsliste
 //   #/einstellungen    Darstellung und Zugangsschlüssel (früher #/einrichten)
 //   #/ablegen          Links, Text und Screenshots für später
+//   #/neu              neues Rezept, auch aus dem Text des Claude-Chats
+//   #/bearbeiten/<id>  Rezept ändern oder löschen
 // Außerdem: Leiste und Timer-Streifen, Abgleich mit GitHub, Meldungen, Service Worker.
 
 import { ablegenAnsicht } from './ansichten/ablegen.js';
 import { einkaufAnsicht } from './ansichten/einkauf.js';
 import { element } from './ansichten/element.js';
 import { einstellungenAnsicht } from './ansichten/einstellungen.js';
+import { bearbeitenAnsicht, neuAnsicht } from './ansichten/formular.js';
 import { kochenUebersicht, kochmodusAnsicht } from './ansichten/kochen.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
 import { rezepteAnsicht } from './ansichten/rezepte.js';
@@ -42,7 +45,7 @@ let gezeigteAdresse = null;
 // Seiten mit Eingabefeldern zeichnet der Abgleich nicht neu, auch nicht, während jemand sucht
 // oder einen Schlüssel eingibt
 // (nur auf der Seite selbst: Nach dem Speichern steht die alte Seite noch kurz da, die Adresse ist aber schon neu)
-const hatEingabe = () => location.hash === '#/ablegen'
+const hatEingabe = () => location.hash === '#/ablegen' || location.hash === '#/neu' || location.hash.startsWith('#/bearbeiten/')
   || (location.hash === '#/einstellungen'
     && (Boolean(document.querySelector('#schluessel')?.value) || document.querySelector('details[open]') !== null))
   || Boolean(document.activeElement?.matches('input, textarea, select'))
@@ -74,6 +77,9 @@ function waehleAnsicht() {
   if (location.hash === '#/kochen') return kochenUebersicht(zeige);
   if (location.hash === '#/einkauf') return einkaufAnsicht();
   if (location.hash === '#/ablegen') return ablegenAnsicht();
+  if (location.hash === '#/neu') return neuAnsicht();
+  const bearbeiten = location.hash.match(/^#\/bearbeiten\/([a-z0-9-]+)$/);
+  if (bearbeiten) return bearbeitenAnsicht(bearbeiten[1]);
   const kochen = location.hash.match(/^#\/kochen\/([a-z0-9-]+)$/);
   if (kochen) return kochmodusAnsicht(kochen[1]);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);

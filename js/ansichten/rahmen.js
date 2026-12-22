@@ -13,7 +13,7 @@ const BEREICHE = [
 
 /** Zu welchem Bereich eine Adresse gehört, z. B. ein Rezept zu „Rezepte“. */
 export function bereichVon(adresse) {
-  if (/^#\/(rezepte|sammlungen|sammlung\/|rezept\/|ablegen)/.test(adresse)) return 'rezepte';
+  if (/^#\/(rezepte|sammlungen|sammlung\/|rezept\/|ablegen|neu|bearbeiten\/)/.test(adresse)) return 'rezepte';
   if (adresse.startsWith('#/kochen')) return 'kochen';
   if (adresse.startsWith('#/einkauf')) return 'einkauf';
   return 'start';

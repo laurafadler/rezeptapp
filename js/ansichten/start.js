@@ -99,8 +99,8 @@ export async function startAnsicht() {
     inhalt = [element('p', { className: 'status' }, 'Rezepte werden geladen …')];
   } else if (rezepte.length === 0) {
     inhalt = [
-      element('p', { className: 'status' }, 'Noch keine Rezepte. Leg dein erstes über „Ablegen“ an.'),
-      element('a', { className: 'knopf', href: '#/ablegen' }, symbol('plus'), 'Ablegen'),
+      element('p', { className: 'status' }, 'Noch keine Rezepte. Leg dein erstes an.'),
+      element('a', { className: 'knopf', href: '#/neu' }, symbol('plus'), 'Neues Rezept'),
     ];
   } else {
     inhalt = [ideenListe(ideen, zutaten), anlassZeile(saisonSammlung(sammlungen, heute))];

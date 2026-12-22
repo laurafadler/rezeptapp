@@ -189,7 +189,7 @@ export async function rezepteAnsicht() {
   return {
     titel: 'Rezepte',
     inhalt: [
-      ...rezepteKopf('Alle', element('a', { className: 'pille', href: '#/ablegen' }, symbol('plus'), 'Ablegen')),
+      ...rezepteKopf('Alle', element('a', { className: 'pille', href: '#/neu' }, symbol('plus'), 'Neu')),
       istEingerichtet()
         ? null
         : element('p', { className: 'hinweis-zeile' }, 'Das sind erfundene Beispiele. ',
