@@ -32,6 +32,26 @@ export function pruefeZutaten(zutaten) {
   });
 }
 
+/** Abteilungen im Laden, in der Reihenfolge der Einkaufsliste. */
+export const ABTEILUNGEN = ['Obst & Gemüse', 'Kühlregal', 'Brot & Backwaren', 'Vorrat', 'Tiefkühl', 'Getränke', 'Drogerie', 'Sonstiges'];
+
+/** Abteilung einer Zutat: eigene, sonst die der Überkategorie, sonst „Sonstiges“. */
+export function abteilungVon(schluessel, zutaten) {
+  const eintrag = zutaten[schluessel];
+  return eintrag?.abteilung ?? zutaten[eintrag?.gehoertZu]?.abteilung ?? 'Sonstiges';
+}
+
+/** Jede Zutat ohne Überkategorie braucht eine Abteilung, Sorten erben sie. Nur bekannte Namen. */
+export function pruefeAbteilungen(zutaten) {
+  return Object.entries(zutaten).flatMap(([schluessel, { abteilung, gehoertZu }]) => {
+    if (abteilung !== undefined && !ABTEILUNGEN.includes(abteilung)) {
+      return [`„${schluessel}“: Abteilung „${abteilung}“ gibt es nicht (erlaubt: ${ABTEILUNGEN.join(', ')})`];
+    }
+    if (abteilung === undefined && gehoertZu === undefined) return [`„${schluessel}“: Abteilung fehlt`];
+    return [];
+  });
+}
+
 const zaehle = (rezepte, schluesselVon) => {
   const anzahl = new Map();
   for (const rezept of rezepte) {
