@@ -1,47 +1,57 @@
-// Übersicht aller Sammlungen und die Seite einer einzelnen Sammlung.
+// „Rezepte · Sammlungen“ und die Seite einer einzelnen Sammlung.
 
 import { ladeBildAdresse, ladeRezepte, ladeSammlungen, ladeZutaten, laeuftAbgleich } from '../daten.js';
 import { bildeSammlungen } from '../logik/sammlungen.js';
-import { element, rezeptBild, zurueckLink } from './element.js';
-import { rezeptKarte } from './karte.js';
+import { hauptSymbol } from '../logik/zutaten.js';
+import { element, rezeptBild } from './element.js';
+import { kachelRaster, rezepteKopf } from './karte.js';
+import { symbol } from './symbole.js';
 
+const FAVORITEN = 'Favoriten';
 const anzahlText = (zahl) => (zahl === 1 ? '1 Rezept' : `${zahl} Rezepte`);
-const titelText = ({ name, symbol }) => (symbol ? `${symbol} ${name}` : name);
 
-/** Alle Sammlungen, „Favoriten“ zuerst. */
+/** Alle Sammlungen, „Favoriten“ immer zuerst, auch wenn sie leer ist. */
 export async function ladeAlleSammlungen() {
   const [rezepte, definitionen, zutaten] = await Promise.all([ladeRezepte(), ladeSammlungen(), ladeZutaten()]);
-  const favoriten = {
-    name: 'Favoriten', symbol: '❤️', rezepte: rezepte.filter(({ favorit }) => favorit).map(({ id }) => id),
-  };
-  return bildeSammlungen(rezepte, [favoriten, ...definitionen], zutaten);
+  const favoriten = { name: FAVORITEN, symbol: '❤️', rezepte: rezepte.filter(({ favorit }) => favorit).map(({ id }) => id) };
+  const andere = (Array.isArray(definitionen) ? definitionen : []).filter(({ name }) => name !== FAVORITEN);
+  const sammlungen = bildeSammlungen(rezepte, [favoriten, ...andere], zutaten);
+  if (sammlungen[0]?.name !== FAVORITEN) {
+    sammlungen.unshift({ name: FAVORITEN, symbol: '❤️', zeitraum: null, automatisch: false, rezepte: [], titelrezept: null });
+  }
+  return sammlungen;
 }
 
-function sammlungsKarte(sammlung) {
+function sammlungsKachel(sammlung, zutaten) {
+  const { name, symbol: emoji, rezepte, titelrezept, automatisch } = sammlung;
+  // Favoriten zeigen das Herz, die anderen das Foto des ersten Rezepts
+  const bild = name === FAVORITEN || !titelrezept
+    ? rezeptBild(Promise.resolve(null), emoji ?? '🍽️')
+    : rezeptBild(ladeBildAdresse(titelrezept), emoji ?? hauptSymbol(titelrezept, zutaten), { spaeter: true });
   return element('li', {},
-    element('a', { className: 'karte', href: `#/sammlung/${encodeURIComponent(sammlung.name)}` },
-      rezeptBild(ladeBildAdresse(sammlung.titelrezept)),
-      element('h2', {}, titelText(sammlung)),
-      element('p', { className: 'neben' }, anzahlText(sammlung.rezepte.length))));
+    element('a', { className: 'rezept-kachel', href: `#/sammlung/${encodeURIComponent(name)}` },
+      bild,
+      element('h2', {}, name),
+      element('p', { className: 'merkmale' }, automatisch ? `${rezepte.length} · automatisch` : anzahlText(rezepte.length))));
 }
 
 export async function sammlungenAnsicht() {
-  const sammlungen = await ladeAlleSammlungen();
+  const [sammlungen, zutaten] = await Promise.all([ladeAlleSammlungen(), ladeZutaten()]);
+  const nurFavoriten = sammlungen.length === 1 && laeuftAbgleich();
   return {
     titel: 'Sammlungen',
     inhalt: [
-      zurueckLink(),
-      element('h1', {}, 'Sammlungen'),
-      sammlungen.length === 0
-        ? element('p', { className: 'status' }, laeuftAbgleich() ? 'Sammlungen werden geladen …' : 'Noch keine Sammlungen vorhanden.')
-        : element('ul', { className: 'karten sammlungen' }, ...sammlungen.map(sammlungsKarte)),
-    ],
+      ...rezepteKopf('Sammlungen', null),
+      element('ul', { className: 'raster' }, ...sammlungen.map((sammlung) => sammlungsKachel(sammlung, zutaten))),
+      nurFavoriten ? element('p', { className: 'status' }, 'Sammlungen werden geladen …') : null,
+    ].filter(Boolean),
   };
 }
 
 export async function sammlungAnsicht(name) {
-  const sammlung = (await ladeAlleSammlungen()).find((eintrag) => eintrag.name === name);
-  const zurueck = zurueckLink('#/sammlungen', 'Alle Sammlungen');
+  const [sammlungen, zutaten] = await Promise.all([ladeAlleSammlungen(), ladeZutaten()]);
+  const sammlung = sammlungen.find((eintrag) => eintrag.name === name);
+  const zurueck = element('a', { className: 'zurueck', href: '#/sammlungen' }, symbol('zurueck'), 'Sammlungen');
   if (!sammlung) {
     return {
       titel: 'Sammlung',
@@ -52,9 +62,11 @@ export async function sammlungAnsicht(name) {
     titel: sammlung.name,
     inhalt: [
       zurueck,
-      element('h1', {}, titelText(sammlung)),
-      element('p', { className: 'neben' }, anzahlText(sammlung.rezepte.length)),
-      element('ul', { className: 'karten' }, ...sammlung.rezepte.map(rezeptKarte)),
+      element('h1', {}, sammlung.name),
+      element('p', { className: 'label' }, sammlung.automatisch ? `${anzahlText(sammlung.rezepte.length)} · automatisch` : anzahlText(sammlung.rezepte.length)),
+      sammlung.rezepte.length === 0
+        ? element('p', { className: 'status' }, 'Tippe auf das Herz eines Rezepts, um es hier zu sammeln.')
+        : kachelRaster(sammlung.rezepte, zutaten),
     ],
   };
 }

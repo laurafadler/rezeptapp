@@ -36,16 +36,17 @@ export function passtZurSuche(text, woerter) {
 }
 
 export const FILTER_ARTEN = [
-  { art: 'favorit', name: 'Favoriten' },
   { art: 'gericht', name: 'Gericht' },
   { art: 'anlass', name: 'Anlass' },
   { art: 'ernaehrung', name: 'Ernährung' },
   { art: 'zeit', name: 'Zeit' },
+  { art: 'favorit', name: 'Favoriten' },
 ];
 
 export const ZEITEN = [
-  { wert: '30', name: 'bis 30 Min.', minuten: 30 },
-  { wert: '60', name: 'bis 1 Std.', minuten: 60 },
+  { wert: '30', name: 'bis 30 Min.', passt: (minuten) => minuten <= 30 },
+  { wert: '60', name: 'bis 1 Std.', passt: (minuten) => minuten <= 60 },
+  { wert: 'laenger', name: 'länger', passt: (minuten) => minuten > 60 },
 ];
 
 /** Tags einer Art. Was vegan ist, ist auch vegetarisch, ohne dass es extra eingetragen sein muss. */
@@ -59,7 +60,7 @@ function werteVon(rezept, art) {
   if (art === 'favorit') return rezept.favorit ? ['ja'] : [];
   if (art !== 'zeit') return tagsVon(rezept, art);
   const gesamt = rezept.zeit.gesamt;
-  return gesamt === null ? [] : ZEITEN.filter(({ minuten }) => gesamt <= minuten).map(({ wert }) => wert);
+  return gesamt === null ? [] : ZEITEN.filter(({ passt }) => passt(gesamt)).map(({ wert }) => wert);
 }
 
 /**
@@ -83,7 +84,7 @@ export function filterKnoepfe(rezepte, auswahl) {
       // Gewählte immer zeigen, sonst ließen sie sich nach einer Suche nicht mehr abwählen
       : [...new Set([...(auswahl[art] ?? []), ...rezepte.flatMap((rezept) => werteVon(rezept, art))])]
         .sort((a, b) => a.localeCompare(b, 'de'))
-        .map((wert) => ({ wert, name: art === 'favorit' ? '❤️ Nur Favoriten' : wert }));
+        .map((wert) => ({ wert, name: art === 'favorit' ? 'Nur Favoriten' : wert }));
     const knoepfe = werte.map(({ wert, name: text }) => ({
       wert,
       name: text,
@@ -95,9 +96,9 @@ export function filterKnoepfe(rezepte, auswahl) {
 }
 
 export const SORTIERUNGEN = [
+  { wert: 'neu', name: 'Neueste' },
   { wert: 'name', name: 'Name' },
-  { wert: 'neu', name: 'Neueste zuerst' },
-  { wert: 'schnell', name: 'Schnellste zuerst' },
+  { wert: 'schnell', name: 'Zeit' },
 ];
 
 const nachTitel = (a, b) => a.titel.localeCompare(b.titel, 'de');

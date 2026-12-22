@@ -1,126 +1,142 @@
-// Seite „Rezepte“: Suche, Filter, Sortierung und Karten mit Bild, Titel und Zeit.
+// Seite „Rezepte · Alle“: Suche, Zutaten zum Antippen, Filter als Blatt von unten, Sortieren und Kacheln.
 
 import { istEingerichtet, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
-import { FILTER_ARTEN, SORTIERUNGEN, findeRezepte, zufaelliges } from '../logik/suche.js';
+import { FILTER_ARTEN, SORTIERUNGEN, findeRezepte } from '../logik/suche.js';
 import { schalteZutat } from '../logik/zutaten.js';
+import { oeffneBlatt } from './blatt.js';
 import { element, zutatSymbol } from './element.js';
-import { rezeptKarte } from './karte.js';
+import { kachelRaster, rezepteKopf } from './karte.js';
+import { symbol } from './symbole.js';
 
 // Bleibt erhalten, solange die App offen ist: Nach dem Zurückkommen von einem Rezept ist alles wie vorher.
 const zustand = {
   eingabe: '',
   gewaehlteZutaten: new Set(),
-  alleZutaten: false,
   auswahl: Object.fromEntries(FILTER_ARTEN.map(({ art }) => [art, new Set()])),
-  sortierung: 'name',
-  filterOffen: false,
+  sortierung: 'neu',
 };
 
 const anzahlGewaehlt = () => Object.values(zustand.auswahl).reduce((summe, werte) => summe + werte.size, 0);
+const rezepteText = (zahl) => (zahl === 1 ? '1 Rezept' : `${zahl} Rezepte`);
 
-function kopf() {
-  return element('header', { className: 'kopf' },
-    element('h1', {}, 'Rezepte'),
-    element('nav', {},
-      element('a', { href: '#/sammlungen' }, 'Sammlungen'),
-      element('a', { href: '#/einrichten' }, 'Einrichten')));
+/** Pille mit Text und Anzahl, für Sorten und Filter. */
+function zahlPille(name, anzahl, gewaehlt) {
+  return element('button', { type: 'button', className: 'pille', ariaPressed: String(gewaehlt) },
+    name, element('span', { className: 'anzahl' }, ` ${anzahl}`));
+}
+
+/** Inhalt des Filterblatts: Gruppen mit Pillen, nur Werte mit Treffern. */
+function filterGruppen(knoepfe, waehle) {
+  return knoepfe.map(({ art, name, knoepfe: werte }) => {
+    const sichtbar = werte.filter(({ anzahl, gewaehlt }) => anzahl > 0 || gewaehlt);
+    if (sichtbar.length === 0) return null;
+    return element('section', { className: 'filter-gruppe' },
+      element('h3', {}, name),
+      element('div', { className: 'pillen-umbruch' }, ...sichtbar.map(({ wert, name: text, gewaehlt, anzahl }) => {
+        const knopf = zahlPille(text, anzahl, gewaehlt);
+        knopf.dataset.schluessel = `${art}:${wert}`;
+        knopf.addEventListener('click', () => waehle(art, wert));
+        return knopf;
+      })));
+  }).filter(Boolean);
 }
 
 function suchBereich(rezepte, zutaten) {
   const feld = element('input', {
-    type: 'search', id: 'suche', value: zustand.eingabe, autocomplete: 'off', enterKeyHint: 'search',
-    placeholder: 'Titel oder Zutaten, z. B. feta spinat',
+    type: 'search', id: 'suche', value: zustand.eingabe, autocomplete: 'off', enterKeyHint: 'search', placeholder: 'Titel oder Zutat',
   });
-  const filterKnopf = element('button', { type: 'button', className: 'filter-knopf' });
+  const pillen = element('div', { className: 'pillen', role: 'group', ariaLabel: 'Zutaten' });
+  const sorten = element('div', { className: 'sorten' });
+  const filterKnopf = element('button', { type: 'button', className: 'pille filter-knopf' });
   const sortierung = element('select', { id: 'sortierung' },
     ...SORTIERUNGEN.map(({ wert, name }) => element('option', { value: wert, selected: wert === zustand.sortierung }, name)));
-  const kacheln = element('div', { className: 'kacheln', id: 'kacheln' });
-  const sortenPlatz = element('div', { className: 'sorten' });
-  const alleKnopf = element('button', { type: 'button', className: 'alle-zutaten' });
-  const zutatenReihe = element('section', { className: 'zutaten-wahl' },
-    element('div', { className: 'treffer' }, element('h2', {}, 'Was hast du da?'), alleKnopf), kacheln, sortenPlatz);
-  const zufall = element('button', { type: 'button' }, 'Überrasch mich');
-  const filter = element('div', { className: 'filter', id: 'filter' });
-  const zuruecksetzen = element('button', { type: 'button', className: 'zuruecksetzen' }, 'Suche und Filter zurücksetzen');
-  const anzahl = element('p', { className: 'neben', ariaLive: 'polite' });
-  const liste = element('ul', { className: 'karten' });
-  const leer = element('p', { className: 'status' }, 'Keine passenden Rezepte gefunden.');
-  let gefunden = [];
+  const sortierKnopf = element('label', { className: 'pille sortieren' }, symbol('sortieren'), element('span', { className: 'unsichtbar' }, 'Sortieren'), sortierung);
+  const zeigeSortierung = () => { sortierKnopf.dataset.wert = SORTIERUNGEN.find(({ wert }) => wert === zustand.sortierung).name; };
+  const anzahl = element('p', { className: 'label treffer-zahl', ariaLive: 'polite' });
+  const liste = element('div', {});
+  let blatt = null;
 
-  const zeichneKacheln = (liste) => {
-    const fokus = zutatenReihe.contains(document.activeElement) ? document.activeElement.dataset.zutat : null;
-    const waehle = (zutat) => {
-      zustand.gewaehlteZutaten = schalteZutat(zustand.gewaehlteZutaten, zutat, zutaten);
-      aktualisiere();
-    };
-    kacheln.replaceChildren(...liste.map(({ zutat, name, symbol, gewaehlt, anzahl: zahl }) => {
-      const knopf = element('button', { type: 'button', className: 'kachel', ariaPressed: String(gewaehlt) },
-        zutatSymbol(symbol, name), element('span', {}, name), ' ', element('small', {}, String(zahl)));
+  const ergebnis = () => findeRezepte(rezepte, zustand, zutaten);
+
+  const fokusBleibt = (bereich, schluessel) => {
+    const wert = bereich.contains(document.activeElement) ? document.activeElement.dataset[schluessel] : null;
+    return () => wert && bereich.querySelector(`[data-${schluessel}="${CSS.escape(wert)}"]`)?.focus({ preventScroll: true });
+  };
+
+  const waehleZutat = (zutat) => {
+    zustand.gewaehlteZutaten = schalteZutat(zustand.gewaehlteZutaten, zutat, zutaten);
+    aktualisiere();
+  };
+
+  const zeichnePillen = (kacheln) => {
+    const fokus = fokusBleibt(pillen, 'zutat');
+    pillen.replaceChildren(...kacheln.map(({ zutat, name, symbol: emoji, gewaehlt }) => {
+      const knopf = element('button', { type: 'button', className: 'pille zutat-pille', ariaPressed: String(gewaehlt) },
+        zutatSymbol(emoji, name), name, gewaehlt ? symbol('schliessen') : null);
       knopf.dataset.zutat = zutat;
       knopf.addEventListener('click', () => {
-        waehle(zutat);
-        kacheln.scrollLeft = 0; // Gewählte stehen vorn
+        waehleZutat(zutat);
+        pillen.scrollLeft = 0; // Gewählte stehen vorn
       });
       return knopf;
     }));
+    pillen.hidden = kacheln.length === 0;
+    fokus();
     // Gewählte Überkategorien lassen sich darunter eingrenzen: Käse → Feta
-    sortenPlatz.replaceChildren(...liste.filter(({ sorten }) => sorten.length > 0).map(({ name, sorten }) =>
-      element('div', { className: 'chips', role: 'group', ariaLabel: `${name} eingrenzen` },
-        element('span', { className: 'neben' }, `${name}:`),
-        ...sorten.map((sorte) => {
-          const knopf = element('button', { type: 'button', className: 'chip', ariaPressed: String(sorte.gewaehlt) },
-            sorte.name, ' ', element('small', {}, String(sorte.anzahl)));
+    const fokusSorten = fokusBleibt(sorten, 'zutat');
+    sorten.replaceChildren(...kacheln.filter((kachel) => kachel.sorten.length > 0).map(({ name, sorten: liste }) =>
+      element('div', { className: 'sorten-zeile', role: 'group', ariaLabel: `${name} eingrenzen` },
+        element('span', { className: 'label' }, `${name}:`),
+        ...liste.map((sorte) => {
+          const knopf = zahlPille(sorte.name, sorte.anzahl, sorte.gewaehlt);
+          knopf.classList.add('klein');
           knopf.dataset.zutat = sorte.zutat;
-          knopf.addEventListener('click', () => waehle(sorte.zutat));
+          knopf.addEventListener('click', () => waehleZutat(sorte.zutat));
           return knopf;
         }))));
-    zutatenReihe.hidden = liste.length === 0;
-    kacheln.classList.toggle('alle', zustand.alleZutaten);
-    alleKnopf.textContent = zustand.alleZutaten ? 'Weniger zeigen' : 'Alle zeigen';
-    alleKnopf.ariaExpanded = String(zustand.alleZutaten);
-    if (fokus) zutatenReihe.querySelector(`[data-zutat="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
+    fokusSorten();
   };
 
-  const zeichneFilter = (knoepfe) => {
-    // Nach dem Neuzeichnen soll der Fokus auf demselben Knopf bleiben (wichtig für die Tastatur)
-    const fokus = filter.contains(document.activeElement) ? document.activeElement.dataset.schluessel : null;
-    filter.replaceChildren(...knoepfe.map(({ art, name, knoepfe: werte }) =>
-      element('div', { className: 'filter-gruppe' },
-        element('h3', {}, name),
-        element('div', { className: 'chips' }, ...werte.map(({ wert, name: text, gewaehlt, anzahl: zahl }) => {
-          const knopf = element('button', {
-            type: 'button', className: 'chip', ariaPressed: String(gewaehlt), disabled: zahl === 0 && !gewaehlt,
-          }, text, ' ', element('small', {}, String(zahl)));
-          knopf.dataset.schluessel = `${art}:${wert}`;
-          knopf.addEventListener('click', () => {
-            const werteDerArt = zustand.auswahl[art];
-            if (werteDerArt.has(wert)) werteDerArt.delete(wert);
-            else werteDerArt.add(wert);
-            aktualisiere();
-          });
-          return knopf;
-        })))));
-    if (fokus) filter.querySelector(`[data-schluessel="${CSS.escape(fokus)}"]`)?.focus();
+  const zeichneBlatt = (knoepfe, treffer) => {
+    if (!blatt) return;
+    const fokus = fokusBleibt(blatt.inhalt, 'schluessel');
+    blatt.inhalt.replaceChildren(...filterGruppen(knoepfe, (art, wert) => {
+      const werte = zustand.auswahl[art];
+      if (werte.has(wert)) werte.delete(wert);
+      else werte.add(wert);
+      aktualisiere();
+    }));
+    blatt.zeigen.textContent = `${rezepteText(treffer)} zeigen`;
+    fokus();
   };
 
-  const aktualisiere = () => {
-    const ergebnis = findeRezepte(rezepte, zustand, zutaten);
-    gefunden = ergebnis.rezepte;
-    zeichneKacheln(ergebnis.kacheln);
-    zeichneFilter(ergebnis.knoepfe);
+  const zuruecksetzen = () => {
+    zustand.eingabe = '';
+    feld.value = '';
+    zustand.gewaehlteZutaten.clear();
+    Object.values(zustand.auswahl).forEach((werte) => werte.clear());
+    aktualisiere();
+    filterKnopf.focus({ preventScroll: true }); // nicht ins Suchfeld, sonst springt am Handy die Tastatur auf
+  };
+
+  function aktualisiere() {
+    const { rezepte: gefunden, knoepfe, kacheln } = ergebnis();
+    zeichnePillen(kacheln);
+    zeichneBlatt(knoepfe, gefunden.length);
     const gewaehlt = anzahlGewaehlt();
-    filterKnopf.textContent = gewaehlt === 0 ? 'Filter' : `Filter (${gewaehlt})`;
-    filterKnopf.ariaExpanded = String(zustand.filterOffen);
-    filter.hidden = !zustand.filterOffen;
-    zuruecksetzen.hidden = gewaehlt === 0 && zustand.gewaehlteZutaten.size === 0 && zustand.eingabe.trim() === '';
-    zufall.disabled = gefunden.length === 0;
-    anzahl.textContent = gefunden.length === rezepte.length
-      ? `${rezepte.length} Rezepte`
-      : `${gefunden.length} von ${rezepte.length} Rezepten`;
-    liste.replaceChildren(...gefunden.map(rezeptKarte));
-    liste.hidden = gefunden.length === 0;
-    leer.hidden = gefunden.length > 0;
-  };
+    filterKnopf.replaceChildren(symbol('filter'), gewaehlt === 0 ? 'Filter' : `Filter · ${gewaehlt}`);
+    filterKnopf.ariaPressed = String(gewaehlt > 0);
+    anzahl.textContent = rezepteText(gefunden.length);
+    if (gefunden.length > 0) {
+      liste.replaceChildren(kachelRaster(gefunden, zutaten));
+    } else {
+      const knopf = element('button', { type: 'button' }, 'Suche und Filter zurücksetzen');
+      knopf.addEventListener('click', zuruecksetzen);
+      const suche = zustand.eingabe.trim();
+      liste.replaceChildren(element('div', { className: 'leer' },
+        element('p', {}, suche === '' ? 'Nichts gefunden.' : `Nichts gefunden für „${suche}“.`), knopf));
+    }
+  }
 
   feld.addEventListener('input', () => {
     zustand.eingabe = feld.value;
@@ -130,65 +146,55 @@ function suchBereich(rezepte, zutaten) {
   feld.addEventListener('keydown', (ereignis) => {
     if (ereignis.key === 'Enter') feld.blur();
   });
-  alleKnopf.setAttribute('aria-controls', 'kacheln');
-  alleKnopf.addEventListener('click', () => {
-    zustand.alleZutaten = !zustand.alleZutaten;
-    aktualisiere();
-  });
-  filterKnopf.setAttribute('aria-controls', 'filter');
-  filterKnopf.addEventListener('click', () => {
-    zustand.filterOffen = !zustand.filterOffen;
-    aktualisiere();
-  });
   sortierung.addEventListener('change', () => {
     zustand.sortierung = sortierung.value;
+    zeigeSortierung();
     aktualisiere();
   });
-  zufall.addEventListener('click', () => {
-    const rezept = zufaelliges(gefunden, Math.random());
-    if (rezept) location.hash = `#/rezept/${rezept.id}`;
-  });
-  zuruecksetzen.addEventListener('click', () => {
-    zustand.eingabe = '';
-    feld.value = '';
-    zustand.gewaehlteZutaten.clear();
-    Object.values(zustand.auswahl).forEach((werte) => werte.clear());
+  filterKnopf.addEventListener('click', () => {
+    const leeren = element('button', { type: 'button', className: 'text-knopf' }, 'Zurücksetzen');
+    const zeigen = element('button', { type: 'button', className: 'knopf breit' });
+    blatt = oeffneBlatt({ titel: 'Filter', aktion: leeren, fuss: zeigen, beiSchliessen: () => { blatt = null; filterKnopf.focus({ preventScroll: true }); } });
+    blatt.zeigen = zeigen;
+    leeren.addEventListener('click', () => {
+      Object.values(zustand.auswahl).forEach((werte) => werte.clear());
+      aktualisiere();
+    });
+    zeigen.addEventListener('click', blatt.schliesse);
     aktualisiere();
-    filterKnopf.focus({ preventScroll: true }); // nicht ins Suchfeld, sonst springt am Handy die Tastatur auf
   });
 
+  zeigeSortierung();
   aktualisiere();
   return [
-    element('div', { className: 'suche' },
-      element('label', { className: 'unsichtbar', htmlFor: 'suche' }, 'Rezepte durchsuchen'),
-      feld,
-      zutatenReihe,
-      element('div', { className: 'werkzeuge' },
-        filterKnopf,
-        element('label', { className: 'unsichtbar', htmlFor: 'sortierung' }, 'Sortieren'),
-        sortierung,
-        zufall),
-      filter),
-    element('div', { className: 'treffer' }, anzahl, zuruecksetzen),
+    element('label', { className: 'suchfeld' }, symbol('suche'), element('span', { className: 'unsichtbar' }, 'Rezepte durchsuchen'), feld),
+    pillen,
+    sorten,
+    element('div', { className: 'werkzeuge' },
+      filterKnopf,
+      sortierKnopf,
+      anzahl),
     liste,
-    leer,
   ];
 }
 
 export async function rezepteAnsicht() {
   const [rezepte, zutaten] = await Promise.all([ladeRezepte(), ladeZutaten()]);
+  let inhalt;
+  if (rezepte.length === 0) {
+    inhalt = [element('p', { className: 'status' }, laeuftAbgleich() ? 'Rezepte werden geladen …' : 'Noch keine Rezepte vorhanden.')];
+  } else {
+    inhalt = suchBereich(rezepte, zutaten);
+  }
   return {
     titel: 'Rezepte',
     inhalt: [
-      kopf(),
+      ...rezepteKopf('Alle', element('a', { className: 'pille', href: '#/ablegen' }, symbol('plus'), 'Ablegen')),
       istEingerichtet()
-        ? ''
-        : element('p', { className: 'neben' },
-          'Das sind erfundene Beispiele. Deine eigenen Rezepte erscheinen, sobald du unter „Einrichten“ den Zugangsschlüssel eingibst.'),
-      ...(rezepte.length === 0
-        ? [element('p', { className: 'status' },
-          laeuftAbgleich() ? 'Rezepte werden geladen …' : 'Noch keine Rezepte vorhanden.')]
-        : suchBereich(rezepte, zutaten)),
-    ],
+        ? null
+        : element('p', { className: 'hinweis-zeile' }, 'Das sind erfundene Beispiele. ',
+          element('a', { href: '#/einstellungen' }, 'Zugangsschlüssel eingeben')),
+      ...inhalt,
+    ].filter(Boolean),
   };
 }

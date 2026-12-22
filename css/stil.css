@@ -343,111 +343,210 @@ a.knopf .zeichen, button.knopf .zeichen { width: 18px; height: 18px; }
   .idee-bild .bildflaeche { height: 280px; }
 }
 
-/* ---------- Seiten aus der Zeit vor dem Umbau, werden Schritt für Schritt ersetzt ---------- */
-
-/* Startseite */
-
-/* Nur für Vorleseprogramme sichtbar */
-.unsichtbar {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.kopf nav { display: flex; gap: 1.25rem; }
-.kopf a { padding: .6rem 0; }
-
-.karten {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 1rem;
-}
-
-.karte {
-  display: block;
-  height: 100%;
-  overflow: hidden;
-  border: 1px solid var(--farbe-linie);
-  border-radius: 1rem;
-  background: var(--farbe-flaeche);
-  color: inherit;
-  text-decoration: none;
-}
-.karte h2 { margin: .85rem 1rem .15rem; }
-.karte p { margin: 0 1rem .9rem; }
-.karte:hover { border-color: var(--farbe-akzent); }
-
-.suche { display: grid; gap: .6rem; margin: 1rem 0 .25rem; }
-.suche input, .suche select {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: .5rem .75rem;
-  border: 1px solid var(--farbe-neben);
-  border-radius: .6rem;
-  background: var(--farbe-flaeche);
-  color: inherit;
-  font: inherit;
-}
-.suche input { font-size: max(1rem, 16px); } /* unter 16 px zoomt das iPhone beim Tippen hinein */
-.werkzeuge { display: flex; flex-wrap: wrap; gap: .5rem; }
-.werkzeuge select { width: auto; flex: 1 1 10rem; }
-.filter-knopf[aria-expanded="true"] { border-color: var(--farbe-akzent); }
-
-.filter { display: grid; gap: .25rem; padding: .25rem 0 .5rem; }
-.filter[hidden], .status[hidden], .karten[hidden], .zuruecksetzen[hidden] { display: none; }
-.filter h3 { margin: .5rem 0 .35rem; }
-.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
-.chip { border-radius: 999px; color: var(--farbe-text); }
-.chip small { color: var(--farbe-neben); }
-.chip[aria-pressed="true"] { border-color: var(--farbe-akzent); background: var(--farbe-akzent); color: var(--farbe-grund); }
-.chip[aria-pressed="true"] small { color: inherit; }
-
-.treffer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
-.treffer p { margin: 0; }
-
-/* Sammlungen: schon am Handy zwei nebeneinander */
-.karten.sammlungen { grid-template-columns: repeat(auto-fill, minmax(min(45%, 260px), 1fr)); }
-.sammlungen .karte h2 { margin: .7rem .75rem .1rem; font-size: 1.05rem; overflow-wrap: anywhere; }
-.sammlungen .karte p { margin: 0 .75rem .75rem; }
-
-/* Zutaten zum Antippen: eine Reihe zum Wischen, aufgeklappt ein Raster */
-.zutaten-wahl { min-width: 0; }
-.zutaten-wahl[hidden] { display: none; }
-.zutaten-wahl .treffer { margin-bottom: .4rem; }
-.zutaten-wahl h2 { margin: 0; font-size: 1rem; }
-.alle-zutaten { padding: 0 .25rem; border: 0; background: none; }
-.kacheln { display: flex; gap: .5rem; overflow-x: auto; padding: 4px 4px .5rem; margin: 0 -4px; }
-.kacheln.alle { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); overflow-x: visible; }
-.sorten { display: grid; gap: .5rem; }
-.sorten:not(:empty) { padding: .25rem 0 .35rem; }
-.sorten .chips { align-items: center; }
-.kachel {
-  position: relative;
-  flex: 0 0 5.75rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: .3rem;
-  min-width: 0;
-  padding: .6rem .3rem .5rem;
-  color: var(--farbe-text);
-  font-size: .85rem;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-}
-/* Emoji oder Anfangsbuchstabe einer Zutat, auch auf der Rezeptseite */
+/* Emoji oder Anfangsbuchstabe einer Zutat */
 .symbol { display: grid; place-items: center; line-height: 1; }
 .symbol.buchstabe { border-radius: 50%; background: var(--farbe-kachel); color: var(--farbe-akzent); font-weight: 700; }
-.kachel .symbol { width: 2.25rem; height: 2.25rem; font-size: 1.8rem; }
-.kachel .buchstabe { font-size: 1.2rem; }
-.kachel small { position: absolute; top: .3rem; right: .45rem; color: var(--farbe-neben); }
-.kachel[aria-pressed="true"] { border-color: var(--farbe-akzent); background: var(--farbe-akzent); color: var(--farbe-grund); }
-.kachel[aria-pressed="true"] small { color: inherit; }
+
+/* Zurück-Link oben links */
+.zurueck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--abstand-1);
+  min-height: var(--tippflaeche);
+  margin: calc(var(--abstand-3) * -1) 0 var(--abstand-1) calc(var(--abstand-1) * -1);
+  color: var(--farbe-akzent);
+  font-size: var(--text-m);
+  text-decoration: none;
+}
+.zurueck .zeichen { width: 18px; height: 18px; }
+
+/* Pillen: Zutaten, Filter, Sortieren, kleine Knöpfe */
+.pille {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tippflaeche);
+  padding: 0 var(--abstand-4);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--radius-pille);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+  font-size: var(--text-m);
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.pille { color: var(--farbe-akzent); }
+.pille .zeichen { width: 18px; height: 18px; }
+.pille .anzahl { color: var(--farbe-neben); }
+.pille[aria-pressed="true"] { border-color: var(--farbe-akzent); background: var(--farbe-akzent); color: var(--farbe-auf-akzent); }
+.pille[aria-pressed="true"] .anzahl { color: inherit; opacity: .8; }
+.pille.klein { min-height: 36px; padding: 0 var(--abstand-3); font-size: var(--text-s); }
+.pille.klein[aria-pressed="true"] { border-color: var(--farbe-akzent-hell); background: var(--farbe-kachel); color: var(--farbe-text); }
+.pille .symbol { font-size: 18px; }
+.pille .symbol.buchstabe { width: 22px; height: 22px; font-size: 12px; }
+
+.text-knopf { min-height: var(--tippflaeche); padding: 0; border: 0; background: none; color: var(--farbe-akzent); }
+.knopf.breit { width: 100%; min-height: 56px; font-size: var(--text-m); }
+
+/* Seitenkopf mit Knopf rechts, Umschalter „Alle | Sammlungen“ */
+.seiten-kopf { display: flex; align-items: center; justify-content: space-between; gap: var(--abstand-4); min-height: var(--tippflaeche); margin-bottom: var(--abstand-4); }
+.seiten-kopf h1 { margin: 0; }
+.umschalter {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  margin-bottom: var(--abstand-4);
+  padding: 4px;
+  border-radius: var(--radius-karte);
+  background: var(--farbe-feld);
+}
+.umschalter > a, .umschalter > button {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--farbe-text);
+  font-size: var(--text-m);
+  text-decoration: none;
+}
+.umschalter > [aria-current="page"], .umschalter > [aria-pressed="true"] {
+  background: var(--farbe-flaeche);
+  box-shadow: 0 1px 3px rgb(0 0 0 / .08);
+  font-weight: 600;
+}
+
+/* Rezepte */
+
+.suchfeld {
+  display: flex;
+  align-items: center;
+  gap: var(--abstand-3);
+  min-height: 50px;
+  padding: 0 var(--abstand-4);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--radius-karte);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-neben);
+}
+.suchfeld:focus-within { border-color: var(--farbe-akzent); }
+.suchfeld input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: max(var(--text-m), 16px); /* unter 16 px zoomt das iPhone beim Tippen hinein */
+}
+
+.pillen {
+  display: flex;
+  gap: var(--abstand-2);
+  margin: var(--abstand-4) calc(var(--abstand-5) * -1) 0;
+  padding: 0 var(--abstand-5) 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pillen[hidden] { display: none; }
+.zutat-pille[aria-pressed="true"] .zeichen { width: 14px; height: 14px; }
+.sorten-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--abstand-2); margin-top: var(--abstand-3); }
+.sorten-zeile .label { margin: 0 var(--abstand-1) 0 0; }
+.pillen-umbruch { display: flex; flex-wrap: wrap; gap: var(--abstand-2); }
+
+.werkzeuge { display: flex; align-items: center; gap: var(--abstand-2); margin: var(--abstand-4) 0 var(--abstand-5); }
+.werkzeuge .treffer-zahl { margin: 0 0 0 auto; white-space: nowrap; }
+.sortieren { position: relative; }
+.sortieren select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+/* Das unsichtbare Auswahlfeld liegt über dem Knopf, sichtbar ist dieser Text */
+.sortieren::after { content: attr(data-wert); }
+.sortieren:focus-within { outline: 2px solid var(--farbe-akzent); outline-offset: 2px; }
+
+.raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+.rezept-kachel { display: block; color: var(--farbe-text); text-decoration: none; }
+.rezept-kachel .bildflaeche { height: 124px; aspect-ratio: auto; }
+.rezept-kachel h2 {
+  display: -webkit-box;
+  margin: var(--abstand-2) 0 0;
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.rezept-kachel .merkmale { font-size: 11px; }
+.herz-marke {
+  position: absolute;
+  top: var(--abstand-2);
+  right: var(--abstand-2);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--farbe-flaeche);
+  color: var(--farbe-akzent);
+}
+.herz-marke .zeichen { width: 14px; height: 14px; }
+.leer { display: grid; justify-items: start; gap: var(--abstand-3); padding: var(--abstand-6) 0; color: var(--farbe-neben); }
+.leer p { margin: 0; }
+
+@media (min-width: 600px) {
+  .raster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rezept-kachel .bildflaeche { height: auto; aspect-ratio: 4 / 3; }
+}
+@media (min-width: 1200px) {
+  .raster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Blatt von unten */
+
+dialog.blatt {
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: calc(var(--inhalt-max) + 2 * var(--abstand-5));
+  max-height: 88dvh;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-blatt) var(--radius-blatt) 0 0;
+  background: var(--farbe-grund);
+  color: var(--farbe-text);
+}
+dialog.blatt:not([open]) { display: none; }
+dialog.blatt::backdrop { background: var(--farbe-abdunkeln); }
+body.blatt-offen #leiste, body.blatt-offen #timer { display: none; }
+.griff { flex: none; width: 36px; height: 5px; margin: 10px auto 0; border-radius: 3px; background: var(--farbe-linie); }
+.blatt-kopf {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--abstand-4);
+  padding: var(--abstand-3) var(--abstand-5) var(--abstand-1);
+  touch-action: none;
+}
+.blatt-kopf h2 { margin: 0; font-size: 30px; }
+.blatt-inhalt { flex: 1; padding: 0 var(--abstand-5) var(--abstand-4); overflow-y: auto; overscroll-behavior: contain; }
+.blatt-fuss { flex: none; padding: var(--abstand-3) var(--abstand-5) calc(var(--abstand-4) + env(safe-area-inset-bottom)); }
+.filter-gruppe h3 { margin-top: var(--abstand-5); }
+
+/* ---------- Seiten aus der Zeit vor dem Umbau, werden Schritt für Schritt ersetzt ---------- */
 
 /* Einrichten */
 
@@ -475,13 +574,6 @@ a.knopf .zeichen, button.knopf .zeichen { width: 18px; height: 18px; }
 
 /* Rezeptseite */
 
-.zurueck {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  margin-bottom: .5rem;
-  text-decoration: none;
-}
 
 .rezept { display: grid; gap: 1.5rem; }
 .rezept > * { min-width: 0; }
@@ -572,19 +664,6 @@ a.knopf .zeichen, button.knopf .zeichen { width: 18px; height: 18px; }
 /* Favoriten und Kochmodus */
 
 .aktionen { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
-.karte { position: relative; }
-.herz {
-  position: absolute;
-  top: .6rem;
-  right: .6rem;
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 50%;
-  background: var(--farbe-flaeche);
-  line-height: 1;
-}
 
 .kochen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 44rem; padding-bottom: 5rem; }
 .kochen h1 { margin: 0; font-size: 1.15rem; color: var(--farbe-neben); }

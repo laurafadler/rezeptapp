@@ -40,7 +40,8 @@ let gezeigteAdresse = null;
 
 // Seiten mit Eingabefeldern zeichnet der Abgleich nicht neu, auch nicht, während jemand sucht
 const hatEingabe = () => ['#/einrichten', '#/einstellungen', '#/ablegen'].includes(location.hash)
-  || Boolean(document.activeElement?.matches('input, textarea, select'));
+  || Boolean(document.activeElement?.matches('input, textarea, select'))
+  || document.querySelector('dialog[open]') !== null;
 
 /** Name der Sammlung aus der Adresse, sonst null. */
 function sammlungAus(adresse) {
@@ -104,6 +105,7 @@ async function zeige() {
   const position = window.scrollY;
   gezeigteAdresse = adresse;
 
+  if (neueSeite) document.querySelectorAll('dialog.blatt[open]').forEach((blatt) => blatt.close());
   if (!ansicht.kochmodus) gibBildschirmFrei();
   aktualisiereRahmen({ adresse, laufend: ladeKochstand().laufend.length, vollbild: Boolean(ansicht.kochmodus) });
   document.title = ansicht.titel;

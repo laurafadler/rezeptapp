@@ -73,6 +73,7 @@ function automatische(rezepte, eigene, zutaten) {
       name: `Mit ${zutaten[schluessel].name}`,
       symbol: symbolVon(schluessel, zutaten),
       regel: { zutat: [schluessel] },
+      automatisch: true,
     }))
     .filter(({ name, regel }) => !namen.has(name) && !vorhanden.has(JSON.stringify(regel)))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -80,7 +81,7 @@ function automatische(rezepte, eigene, zutaten) {
 
 /**
  * Alle Sammlungen mit mindestens einem Rezept: { name, symbol, zeitraum, automatisch, rezepte, titelrezept }.
- * automatisch: Sie füllt sich nach einer Regel selbst.
+ * automatisch: von selbst entstanden, weil eine Hauptzutat in mindestens drei Rezepten vorkommt.
  * Fehlerhafte Einträge werden übergangen, damit die übrigen trotzdem erscheinen.
  */
 export function bildeSammlungen(rezepte, definitionen, zutaten) {
@@ -88,11 +89,11 @@ export function bildeSammlungen(rezepte, definitionen, zutaten) {
   const nachId = new Map(rezepte.map((rezept) => [rezept.id, rezept]));
   const schonGezeigt = new Set();
   return [...eigene, ...automatische(rezepte, eigene, zutaten)]
-    .map(({ name, symbol = null, zeitraum = null, regel, rezepte: ids }) => ({
+    .map(({ name, symbol = null, zeitraum = null, automatisch = false, regel, rezepte: ids }) => ({
       name,
       symbol,
       zeitraum,
-      automatisch: Boolean(regel),
+      automatisch,
       rezepte: regel ? rezepte.filter((rezept) => passt(rezept, regel, zutaten)) : ids.map((id) => nachId.get(id)).filter(Boolean),
     }))
     .filter((sammlung) => sammlung.rezepte.length > 0)

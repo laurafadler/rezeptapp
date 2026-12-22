@@ -1,15 +1,33 @@
-// Rezeptkarte mit Bild, Titel und Zeit, für Startseite und Sammlungen.
+// Rezept als Kachel: Bild (sonst Emoji der Hauptzutat), Titel und Merkmale. Für „Rezepte“ und Sammlungen.
 
 import { ladeBildAdresse } from '../daten.js';
-import { zeitText } from '../logik/anzeige.js';
+import { merkmale } from '../logik/anzeige.js';
+import { hauptSymbol } from '../logik/zutaten.js';
 import { element, rezeptBild } from './element.js';
+import { symbol } from './symbole.js';
 
-export function rezeptKarte(rezept) {
-  const zeit = zeitText(rezept.zeit.gesamt);
+export function rezeptKachel(rezept, zutaten) {
+  const bild = rezeptBild(ladeBildAdresse(rezept), hauptSymbol(rezept, zutaten), { spaeter: true });
+  if (rezept.favorit) bild.append(element('span', { className: 'herz-marke', role: 'img', ariaLabel: 'Favorit' }, symbol('herz', { gefuellt: true })));
   return element('li', {},
-    element('a', { className: 'karte', href: `#/rezept/${rezept.id}` },
-      rezeptBild(ladeBildAdresse(rezept)),
-      rezept.favorit ? element('span', { className: 'herz', role: 'img', ariaLabel: 'Favorit' }, '❤️') : null,
+    element('a', { className: 'rezept-kachel', href: `#/rezept/${rezept.id}` },
+      bild,
       element('h2', {}, rezept.titel),
-      element('p', { className: 'neben' }, zeit !== '' && rezept.zeit.geschaetzt ? `ca. ${zeit}` : zeit)));
+      element('p', { className: 'merkmale' }, merkmale(rezept).join(' · '))));
+}
+
+/** Liste von Kacheln, zwei nebeneinander, auf breiten Bildschirmen mehr. */
+export const kachelRaster = (rezepte, zutaten) => element('ul', { className: 'raster' }, ...rezepte.map((rezept) => rezeptKachel(rezept, zutaten)));
+
+/** Kopf für „Rezepte“ und „Sammlungen“: Titel, Knopf rechts und der Umschalter „Alle | Sammlungen“. */
+export function rezepteKopf(aktiv, knopf) {
+  const reiter = (name, ziel) => {
+    const link = element('a', { href: ziel }, name);
+    if (name === aktiv) link.setAttribute('aria-current', 'page');
+    return link;
+  };
+  return [
+    element('header', { className: 'seiten-kopf' }, element('h1', {}, 'Rezepte'), knopf),
+    element('nav', { className: 'umschalter', ariaLabel: 'Ansicht' }, reiter('Alle', '#/rezepte'), reiter('Sammlungen', '#/sammlungen')),
+  ];
 }
