@@ -3,6 +3,7 @@
 // Mit Zugangsschlüssel: privates GitHub-Repository, lokal gespeichert in IndexedDB.
 
 import { vergleiche } from './logik/abgleich.js';
+import { bereinigeListe, listenId, spieleNach } from './logik/einkauf.js';
 import { pruefeRezept } from './logik/pruefung.js';
 import { ergaenzeTimer } from './logik/timer.js';
 
@@ -15,6 +16,7 @@ const API = 'https://api.github.com';
 const REPOSITORY = 'rezepte';
 const ZWEIG = 'main';
 const ABLAGE = 'eingang/handy';
+const EINKAUF = 'einkauf';
 
 // Namen im localStorage
 const ZUGANG = 'rezeptapp:zugang';
@@ -24,6 +26,7 @@ const FAVORITEN = 'rezeptapp:favoriten';
 const TIMER = 'rezeptapp:timer';
 const KOCHEN = 'rezeptapp:kochen';
 const DARSTELLUNG = 'rezeptapp:darstellung';
+const EINKAUF_LISTE = 'rezeptapp:einkauf-liste';
 
 // Frühere Versionen haben Häkchen an den Zutaten gespeichert. Die werden nicht mehr gebraucht.
 try {
@@ -113,13 +116,22 @@ export async function entferneZugang() {
   localStorage.removeItem(FAVORITEN);
   localStorage.removeItem(TIMER);
   localStorage.removeItem(KOCHEN);
+  localStorage.removeItem(EINKAUF_LISTE);
   vergissGeladenes();
   await leereSpeicher();
 }
 
 // ---------- GitHub ----------
 
-async function frageGithub(pfad, schluessel, { roh = false, methode = 'GET', inhalt } = {}) {
+/**
+ * Anfrage an die GitHub-API. Fehler werden zu verständlichen DatenFehlern.
+ * erlaubt: Statuscodes, die kein Fehler sind (z. B. 404 „gibt es nicht“, 409 „inzwischen geändert“).
+ * etag: Fingerabdruck der letzten Antwort. Hat sich nichts geändert, antwortet GitHub mit 304.
+ * ganz: { status, daten, etag } statt nur der Daten zurückgeben.
+ */
+async function frageGithub(pfad, schluessel, {
+  roh = false, methode = 'GET', inhalt, etag = null, erlaubt = [], ganz = false,
+} = {}) {
   const schreiben = methode !== 'GET';
   let antwort;
   try {
@@ -133,10 +145,15 @@ async function frageGithub(pfad, schluessel, { roh = false, methode = 'GET', inh
         Authorization: `Bearer ${schluessel}`,
         'X-GitHub-Api-Version': '2022-11-28',
         ...(inhalt ? { 'Content-Type': 'application/json' } : {}),
+        ...(etag ? { 'If-None-Match': etag } : {}),
       },
       body: inhalt ? JSON.stringify(inhalt) : undefined,
     });
-    if (antwort.ok) return roh ? await antwort.arrayBuffer() : await antwort.json();
+    if (antwort.ok) {
+      const daten = roh ? await antwort.arrayBuffer() : await antwort.json();
+      return ganz ? { status: antwort.status, daten, etag: antwort.headers.get('etag') } : daten;
+    }
+    if (erlaubt.includes(antwort.status)) return { status: antwort.status, daten: null, etag: null };
   } catch {
     throw new DatenFehler('offline', 'GitHub ist gerade nicht erreichbar. Besteht eine Internetverbindung?');
   }
@@ -173,14 +190,15 @@ let datenbank = null;
 
 function oeffneDatenbank() {
   datenbank ??= new Promise((fertig, fehler) => {
-    // Version 2: Speicher „daten“ dazugekommen. Fehlende Speicher werden beim Öffnen angelegt.
-    const anfrage = indexedDB.open('rezeptapp', 2);
+    // Version 2: Speicher „daten“, Version 3: „einkauf“. Fehlende Speicher werden beim Öffnen angelegt.
+    const anfrage = indexedDB.open('rezeptapp', 3);
     anfrage.onupgradeneeded = () => {
       for (const { speicher } of BEREICHE) {
         if (!anfrage.result.objectStoreNames.contains(speicher)) {
           anfrage.result.createObjectStore(speicher, { keyPath: ['datei', 'sha'] });
         }
       }
+      if (!anfrage.result.objectStoreNames.contains('einkauf')) anfrage.result.createObjectStore('einkauf', { keyPath: 'id' });
     };
     anfrage.onsuccess = () => {
       anfrage.result.onclose = () => { datenbank = null; };
@@ -214,9 +232,10 @@ async function imSpeicher(speicher, modus, arbeit) {
 const alleStaende = (datei) => IDBKeyRange.bound([datei], [datei, []]);
 
 async function leereSpeicher() {
-  for (const { speicher } of BEREICHE) {
+  for (const speicher of [...BEREICHE.map(({ speicher: name }) => name), 'einkauf']) {
     await imSpeicher(speicher, 'readwrite', (ablage) => ablage.clear());
   }
+  einkaufEtag = null;
 }
 
 // ---------- Abgleich ----------
@@ -603,4 +622,257 @@ export function ladeKochstand() {
 
 export function speichereKochstand(stand) {
   return schreibeObjekt(KOCHEN, stand);
+}
+
+// ---------- Einkaufslisten ----------
+// Eine Datei pro Liste: einkauf/<id>.json im privaten Repository, gemeinsam für alle Geräte.
+// Auf dem Gerät (IndexedDB, Speicher „einkauf“) liegt je Liste:
+//   { id, liste, sha, handgriffe, loeschen }
+// liste und sha sind der zuletzt von GitHub bekannte Stand (null, solange es die Datei nicht gibt),
+// handgriffe sind die eigenen, noch nicht gespeicherten Änderungen (Format siehe logik/einkauf.js).
+// Gezeigt wird immer liste mit den Handgriffen nachgespielt. Beim Speichern ebenso: Hat jemand
+// anderes inzwischen gespeichert, holt das Gerät die neueste Fassung und spielt noch einmal nach.
+// Ohne Zugangsschlüssel bleiben die Listen nur auf diesem Gerät.
+
+let einkaufEtag = null;
+let einkaufFehler = null;
+let einkaufKette = Promise.resolve();
+let speicherUhr = null;
+const einkaufBeobachter = new Set();
+
+/** melde wird aufgerufen, wenn sich Listen geändert haben. Gibt eine Funktion zum Abmelden zurück. */
+export function beobachteEinkauf(melde) {
+  einkaufBeobachter.add(melde);
+  return () => einkaufBeobachter.delete(melde);
+}
+
+function meldeEinkauf() {
+  for (const melde of einkaufBeobachter) melde();
+}
+
+const alleListenEintraege = () => imSpeicher('einkauf', 'readonly', (ablage) => ablage.getAll());
+
+/** Liest einen Eintrag und schreibt, was aendere daraus macht, in einem Zug. null löscht ihn. */
+function aendereListenEintrag(id, aendere) {
+  return imSpeicher('einkauf', 'readwrite', (ablage) => {
+    const anfrage = ablage.get(id);
+    anfrage.onsuccess = () => {
+      const neu = aendere(anfrage.result ?? null);
+      if (neu === null) ablage.delete(id);
+      else if (neu !== undefined) ablage.put(neu);
+    };
+  });
+}
+
+/** Alle Listen mit den eigenen Änderungen, in der Reihenfolge, in der sie angelegt wurden. */
+export async function ladeEinkaufslisten() {
+  return (await alleListenEintraege().catch(() => []))
+    .filter(({ loeschen }) => !loeschen)
+    .map(({ liste, handgriffe }) => spieleNach(liste, handgriffe))
+    .filter(Boolean)
+    .sort((a, b) => a.angelegt.localeCompare(b.angelegt) || a.name.localeCompare(b.name, 'de'));
+}
+
+/** Wie viele Listen noch nicht bei GitHub gespeichert sind und was zuletzt schiefging. */
+export async function ladeEinkaufStand() {
+  const offen = (await alleListenEintraege().catch(() => [])).filter(({ handgriffe, loeschen }) => loeschen || handgriffe.length > 0);
+  return { ausstehend: offen.length, fehler: einkaufFehler, gemeinsam: istEingerichtet() };
+}
+
+/** Zuletzt benutzte Liste auf diesem Gerät, für die Vorauswahl. */
+export function ladeGewaehlteListe() {
+  try {
+    return localStorage.getItem(EINKAUF_LISTE);
+  } catch {
+    return null;
+  }
+}
+
+export function merkeGewaehlteListe(id) {
+  try {
+    localStorage.setItem(EINKAUF_LISTE, id);
+  } catch {
+    // Ohne Speicher ist eben die erste Liste vorgewählt.
+  }
+}
+
+/** Speichert einen Handgriff auf dem Gerät. Bei GitHub landet er kurz danach (gesammelt). */
+export async function aendereEinkauf(listeId, handgriff) {
+  await aendereListenEintrag(listeId, (eintrag) => {
+    const neu = eintrag ?? { id: listeId, liste: null, sha: null, handgriffe: [], loeschen: false };
+    return { ...neu, handgriffe: [...neu.handgriffe, { ...handgriff, liste: listeId }] };
+  });
+  meldeEinkauf();
+  planeEinkaufSpeichern();
+}
+
+/** Legt eine Liste an und gibt ihre id zurück. */
+export async function legeListeAn(name) {
+  const vorhanden = (await alleListenEintraege().catch(() => [])).map(({ id }) => id);
+  const id = listenId(name, vorhanden);
+  await aendereEinkauf(id, { art: 'anlegen', name: name.trim(), angelegt: new Date().toISOString() });
+  merkeGewaehlteListe(id);
+  return id;
+}
+
+export async function loescheListe(id) {
+  await aendereListenEintrag(id, (eintrag) => (eintrag ? { ...eintrag, loeschen: true } : undefined));
+  meldeEinkauf();
+  planeEinkaufSpeichern(0);
+}
+
+/** Speichern etwas aufschieben, damit mehrere Handgriffe hintereinander nur einmal gespeichert werden. */
+function planeEinkaufSpeichern(verzug = 3000) {
+  if (!istEingerichtet()) return;
+  clearTimeout(speicherUhr);
+  speicherUhr = setTimeout(() => gleicheEinkaufAb().catch(() => {}), verzug);
+}
+
+/**
+ * Holt Änderungen von GitHub und speichert die eigenen. Läuft nie zweimal gleichzeitig.
+ * Ergebnis: true, wenn sich etwas an den Listen geändert hat.
+ */
+export function gleicheEinkaufAb() {
+  const dieser = einkaufKette.then(fuehreEinkaufAbgleichDurch);
+  einkaufKette = dieser.catch(() => {});
+  return dieser;
+}
+
+async function fuehreEinkaufAbgleichDurch() {
+  const zugang = liesZugang();
+  if (!zugang) return false;
+  const meineRunde = runde;
+  const pruefeRunde = () => {
+    if (runde !== meineRunde) throw new DatenFehler('abgebrochen', 'Der Abgleich wurde abgebrochen.');
+  };
+  const vorher = einkaufFehler;
+  try {
+    const geholt = await holeEinkauf(zugang, pruefeRunde);
+    const gesendet = await sendeEinkauf(zugang, pruefeRunde);
+    einkaufFehler = null;
+    if (geholt || gesendet || vorher) meldeEinkauf();
+    return geholt || gesendet;
+  } catch (fehler) {
+    if (fehler.art === 'abgebrochen') return false;
+    einkaufFehler = fehler;
+    meldeEinkauf();
+    throw fehler;
+  }
+}
+
+const einkaufPfad = ({ besitzer }, datei = '') => `/repos/${besitzer}/${REPOSITORY}/contents/${EINKAUF}${datei ? `/${datei}` : ''}`;
+
+/** Inhalt einer Datei aus der Antwort von …/contents/…: base64 mit Zeilenumbrüchen. */
+const ausBase64 = (text) => Uint8Array.from(atob(text.replace(/\s/g, '')), (zeichen) => zeichen.charCodeAt(0));
+
+async function holeEinkauf(zugang, pruefeRunde) {
+  const antwort = await frageGithub(`${einkaufPfad(zugang)}?ref=${ZWEIG}`, zugang.schluessel,
+    { etag: einkaufEtag, erlaubt: [304, 404], ganz: true });
+  if (antwort.status === 304) return false;
+  const dateien = antwort.status === 404 ? [] : antwort.daten.filter(({ type, name }) => type === 'file' && name.endsWith('.json'));
+  const quelle = new Map(dateien.map(({ name, sha }) => [name.slice(0, -'.json'.length), sha]));
+  let geaendert = false;
+
+  for (const eintrag of await alleListenEintraege()) {
+    if (eintrag.sha === null || quelle.has(eintrag.id)) continue;
+    // Fehlt in der Dateiliste: einzeln nachfragen, die Liste könnte nur verzögert sein
+    const einzeln = await holeListe(zugang, eintrag.id);
+    pruefeRunde();
+    if (einzeln.sha === null) {
+      // Auf einem anderen Gerät gelöscht: hier auch weg, samt eigener Änderungen
+      await aendereListenEintrag(eintrag.id, () => null);
+      geaendert = true;
+    } else if (einzeln.sha !== eintrag.sha) {
+      await aendereListenEintrag(eintrag.id, (alt) => (alt ? { ...alt, ...einzeln } : undefined));
+      geaendert = true;
+    }
+  }
+  const lokal = new Map((await alleListenEintraege()).map((eintrag) => [eintrag.id, eintrag]));
+  for (const [id, sha] of quelle) {
+    if (lokal.get(id)?.sha === sha) continue;
+    const roh = await frageGithub(`/repos/${zugang.besitzer}/${REPOSITORY}/git/blobs/${sha}`, zugang.schluessel, { roh: true });
+    const liste = bereinigeListe(liesJson(roh), id);
+    pruefeRunde();
+    await aendereListenEintrag(id, (eintrag) => ({ ...(eintrag ?? { id, handgriffe: [], loeschen: false }), liste, sha }));
+    geaendert = true;
+  }
+  einkaufEtag = antwort.etag;
+  return geaendert;
+}
+
+async function sendeEinkauf(zugang, pruefeRunde) {
+  let geaendert = false;
+  for (const { id } of (await alleListenEintraege()).filter(({ handgriffe, loeschen }) => loeschen || handgriffe.length > 0)) {
+    geaendert = (await sendeListe(zugang, id, pruefeRunde)) || geaendert;
+  }
+  return geaendert;
+}
+
+/** Neueste Fassung einer Liste von GitHub: { liste, sha } oder beides null, wenn es sie nicht gibt. */
+async function holeListe(zugang, id) {
+  const antwort = await frageGithub(`${einkaufPfad(zugang, `${id}.json`)}?ref=${ZWEIG}`, zugang.schluessel, { erlaubt: [404], ganz: true });
+  if (antwort.status === 404) return { liste: null, sha: null };
+  return { liste: bereinigeListe(liesJson(ausBase64(antwort.daten.content)), id), sha: antwort.daten.sha };
+}
+
+async function sendeListe(zugang, id, pruefeRunde) {
+  const pfad = einkaufPfad(zugang, `${id}.json`);
+  for (let versuch = 0; versuch < 5; versuch += 1) {
+    const eintrag = (await alleListenEintraege()).find((kandidat) => kandidat.id === id);
+    if (!eintrag) return false;
+
+    if (eintrag.loeschen) {
+      const { sha } = eintrag.sha === null ? await holeListe(zugang, id) : eintrag;
+      if (sha !== null) {
+        const antwort = await frageGithub(pfad, zugang.schluessel, {
+          methode: 'DELETE', inhalt: { message: `Einkauf: ${eintrag.liste?.name ?? id} gelöscht`, sha, branch: ZWEIG }, erlaubt: [404, 409, 422], ganz: true,
+        });
+        if (antwort.status === 409 || antwort.status === 422) {
+          const neu = await holeListe(zugang, id);
+          pruefeRunde();
+          await aendereListenEintrag(id, (alt) => (alt ? { ...alt, ...neu } : undefined));
+          continue;
+        }
+      }
+      pruefeRunde();
+      await aendereListenEintrag(id, () => null);
+      einkaufEtag = null;
+      return true;
+    }
+
+    const anzahl = eintrag.handgriffe.length;
+    const neu = spieleNach(eintrag.liste, eintrag.handgriffe);
+    if (neu === null) {
+      // Die Liste gibt es nicht mehr (auf einem anderen Gerät gelöscht): Änderungen verwerfen
+      pruefeRunde();
+      await aendereListenEintrag(id, () => null);
+      return true;
+    }
+    const antwort = await frageGithub(pfad, zugang.schluessel, {
+      methode: 'PUT',
+      inhalt: {
+        message: `Einkauf: ${neu.name}`,
+        content: alsBase64(new TextEncoder().encode(`${JSON.stringify(neu, null, 2)}\n`)),
+        branch: ZWEIG,
+        ...(eintrag.sha ? { sha: eintrag.sha } : {}),
+      },
+      erlaubt: [409, 422],
+      ganz: true,
+    });
+    pruefeRunde();
+    if (antwort.status === 409 || antwort.status === 422) {
+      // Inzwischen hat jemand anderes gespeichert: neueste Fassung holen und noch einmal nachspielen
+      const aktuell = await holeListe(zugang, id);
+      pruefeRunde();
+      await aendereListenEintrag(id, (alt) => (alt ? { ...alt, ...aktuell } : undefined));
+      continue;
+    }
+    // Was während des Speicherns dazukam, bleibt für das nächste Mal
+    await aendereListenEintrag(id, (alt) => (alt
+      ? { ...alt, liste: neu, sha: antwort.daten.content.sha, handgriffe: alt.handgriffe.slice(anzahl) }
+      : undefined));
+    einkaufEtag = null;
+    return true;
+  }
+  throw new DatenFehler('github', 'Die Einkaufsliste ließ sich gerade nicht speichern. Die Änderungen bleiben auf dem Gerät.');
 }

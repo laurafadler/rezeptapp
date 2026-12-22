@@ -12,6 +12,7 @@
 // Außerdem: Leiste und Timer-Streifen, Abgleich mit GitHub, Meldungen, Service Worker.
 
 import { ablegenAnsicht } from './ansichten/ablegen.js';
+import { einkaufAnsicht } from './ansichten/einkauf.js';
 import { element } from './ansichten/element.js';
 import { einstellungenAnsicht } from './ansichten/einstellungen.js';
 import { kochenUebersicht, kochmodusAnsicht } from './ansichten/kochen.js';
@@ -23,7 +24,7 @@ import { aktualisiereRahmen } from './ansichten/rahmen.js';
 import { setzeBeimAntippen } from './ansichten/timer.js';
 import { gibBildschirmFrei } from './bildschirm.js';
 import {
-  gleicheAb, istEingerichtet, ladeFehlerhafte, ladeKochstand, ladeRezepte, speichereKochstand,
+  gleicheAb, gleicheEinkaufAb, istEingerichtet, ladeFehlerhafte, ladeKochstand, ladeRezepte, speichereKochstand,
 } from './daten.js';
 import { wendeDarstellungAn } from './darstellung.js';
 import { setzeSchritt } from './logik/kochstand.js';
@@ -57,9 +58,6 @@ function sammlungAus(adresse) {
   }
 }
 
-/** Vorläufige Seite für Bereiche, die noch gebaut werden. */
-const platzhalter = (titel, text) => ({ titel, inhalt: [element('h1', {}, titel), element('p', { className: 'neben' }, text)] });
-
 // Letzte Seite mit einer Rezeptliste, dorthin führt der Zurück-Link im Rezept
 let herkunft = '#/';
 
@@ -74,7 +72,7 @@ function waehleAnsicht() {
     return einstellungenAnsicht({ nachWechsel, fehler: abgleichFehler });
   }
   if (location.hash === '#/kochen') return kochenUebersicht(zeige);
-  if (location.hash === '#/einkauf') return platzhalter('Einkauf', 'Die Einkaufslisten kommen bald.');
+  if (location.hash === '#/einkauf') return einkaufAnsicht();
   if (location.hash === '#/ablegen') return ablegenAnsicht();
   const kochen = location.hash.match(/^#\/kochen\/([a-z0-9-]+)$/);
   if (kochen) return kochmodusAnsicht(kochen[1]);
@@ -220,8 +218,14 @@ setzeBeimAntippen(({ rezept, schritt }) => {
 });
 
 window.addEventListener('hashchange', zeige);
+// Einkaufslisten: beim Start, mit Internet und beim Wechsel in den Vordergrund holen,
+// beim Wechsel in den Hintergrund sofort speichern. Fehler zeigt die Seite „Einkauf“.
+const gleicheListenAb = () => gleicheEinkaufAb().catch(() => {});
+
 window.addEventListener('online', starteAbgleich);
+window.addEventListener('online', gleicheListenAb);
 document.addEventListener('visibilitychange', () => {
+  gleicheListenAb();
   // Eine installierte App bleibt oft tagelang im Hintergrund offen
   if (document.visibilityState !== 'visible' || Date.now() - letzterVersuch < PAUSE) return;
   starteAbgleich();
@@ -229,5 +233,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 starteAbgleich();
+gleicheListenAb();
 zeige();
 meldeServiceWorkerAn();

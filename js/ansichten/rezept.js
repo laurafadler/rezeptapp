@@ -6,6 +6,7 @@ import { istSichererLink } from '../logik/pruefung.js';
 import { restVon, timerVon } from '../logik/timer.js';
 import { rechneZutat } from '../logik/umrechnung.js';
 import { hauptSymbol, symbolVon } from '../logik/zutaten.js';
+import { aufDieListe } from './einkauf.js';
 import { element, rezeptBild, zutatSymbol } from './element.js';
 import { symbol } from './symbole.js';
 import { beobachteTimer, starteTimer } from './timer.js';
@@ -169,6 +170,12 @@ function favoritKnopf(rezept) {
   return knopf;
 }
 
+function korbKnopf(rezept) {
+  const knopf = element('button', { type: 'button', className: 'rund korb', ariaLabel: 'Auf die Einkaufsliste' }, symbol('einkauf'));
+  knopf.addEventListener('click', () => aufDieListe(rezept, gewaehltePortionen(rezept)));
+  return knopf;
+}
+
 /** zurueck: Adresse der Seite, aus der man kam (Rezepte, eine Sammlung oder Start). */
 export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
   const [rezept, umrechnung, zutaten] = await Promise.all([ladeRezept(id), ladeUmrechnung(), ladeZutaten()]);
@@ -191,7 +198,8 @@ export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
           eckdaten(rezept),
           geschaetztSchild(rezept.portionen) ?? geschaetztSchild(rezept.zeit)),
         element('div', { className: 'aktionen' },
-          element('a', { className: 'knopf', href: `#/kochen/${rezept.id}` }, symbol('kochen'), 'Kochen starten')),
+          element('a', { className: 'knopf', href: `#/kochen/${rezept.id}` }, symbol('kochen'), 'Kochen starten'),
+          korbKnopf(rezept)),
         hinweisBereich(rezept),
         zutatenBereich(rezept, umrechnung, zutaten),
         schritteBereich(rezept),

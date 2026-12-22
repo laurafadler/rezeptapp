@@ -43,6 +43,7 @@ h3, .label {
   line-height: 1.4;
   text-transform: uppercase;
 }
+h2.label { font-family: var(--schrift-text); }
 p { margin: 0 0 var(--abstand-3); }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 a { color: var(--farbe-akzent); }
@@ -703,7 +704,7 @@ main > .rund { margin-bottom: var(--abstand-4); }
 /* Einstellungen */
 
 .einstellungen h1 { margin-bottom: var(--abstand-5); }
-.einstellungen-titel { margin: var(--abstand-6) 0 var(--abstand-3); font-family: var(--schrift-text); }
+.einstellungen-titel { margin: var(--abstand-6) 0 var(--abstand-3); }
 .einstellungen .umschalter { margin-bottom: var(--abstand-3); }
 .notiz { margin: var(--abstand-3) 0 0; color: var(--farbe-neben); font-size: var(--text-s); }
 .einstellungen-text { margin: var(--abstand-3) 0; }
@@ -767,6 +768,99 @@ main > .rund { margin-bottom: var(--abstand-4); }
 .aufklappen > summary .zeichen { width: 18px; height: 18px; transition: transform .2s; }
 .aufklappen[open] > summary .zeichen { transform: rotate(180deg); }
 .aufklappen[open] > .formular { padding-bottom: var(--abstand-4); border-bottom: 1px solid var(--farbe-linie); }
+
+/* Einkauf */
+
+.eintrag-zeile { display: flex; gap: var(--abstand-2); margin: var(--abstand-4) 0 var(--abstand-2); }
+.eintrag-zeile input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 var(--abstand-4);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--radius-karte);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: var(--text-m);
+}
+.rund.voll { width: 50px; height: 50px; border-color: var(--farbe-akzent); border-radius: var(--radius-karte); background: var(--farbe-akzent); color: var(--farbe-auf-akzent); }
+.pille.neue-liste { border-style: dashed; background: none; color: var(--farbe-akzent); }
+.seiten-kopf .rund[hidden] { display: none; }
+
+.einkauf .abteilung { margin-top: var(--abstand-5); }
+.einkauf .label { margin-top: 0; }
+.einkauf-liste { margin: 0; padding: 0; border-top: 1px solid var(--farbe-linie); list-style: none; }
+.einkauf-zeile {
+  display: flex;
+  align-items: center;
+  gap: var(--abstand-3);
+  width: 100%;
+  min-height: 58px;
+  padding: var(--abstand-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--farbe-linie);
+  border-radius: 0;
+  background: none;
+  color: var(--farbe-text);
+  font-size: var(--text-m);
+  text-align: left;
+}
+.haken-kreis {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--farbe-neben);
+  border-radius: 50%;
+}
+.haken-kreis .zeichen { width: 15px; height: 15px; }
+.einkauf-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.einkauf-text small { color: var(--farbe-neben); font-size: var(--text-s); }
+.einkauf-menge { color: var(--farbe-neben); font-size: var(--text-s); text-align: right; }
+.einkauf-zeile.erledigt .haken-kreis { border-color: var(--farbe-akzent-hell); background: var(--farbe-akzent-hell); color: var(--farbe-auf-akzent-hell); }
+.einkauf-zeile.erledigt .einkauf-name { color: var(--farbe-neben); text-decoration: line-through; }
+.erledigt-bereich .abschnitt-kopf .label { margin: 0; }
+
+/* Auf die Einkaufsliste: Zutaten zum Abwählen */
+.aktionen .korb { width: 52px; height: 52px; }
+.auswahl-liste { margin: 0; padding: 0; list-style: none; }
+.auswahl-zeile {
+  display: grid;
+  grid-template-columns: 24px 26px 104px 1fr;
+  align-items: center;
+  gap: var(--abstand-3);
+  min-height: 50px;
+  border-bottom: 1px solid var(--farbe-linie);
+}
+.auswahl-zeile input { width: 22px; height: 22px; margin: 0; accent-color: var(--farbe-akzent); }
+.auswahl-zeile .symbol { font-size: 20px; }
+.auswahl-zeile .symbol.buchstabe { width: 24px; height: 24px; font-size: 12px; }
+
+/* Kurzer Hinweis unten, z. B. „6 Zutaten auf Zuhause · Rückgängig“ */
+.kurz-hinweis {
+  position: fixed;
+  z-index: 30;
+  right: var(--abstand-4);
+  bottom: calc(var(--unten) + var(--abstand-3));
+  left: var(--abstand-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--abstand-3);
+  max-width: var(--inhalt-max);
+  margin: 0 auto;
+  padding: var(--abstand-2) var(--abstand-2) var(--abstand-2) var(--abstand-4);
+  border-radius: var(--radius-karte);
+  background: var(--farbe-timer);
+  color: var(--farbe-auf-timer);
+}
+.kurz-hinweis .text-knopf { padding: 0 var(--abstand-3); color: var(--farbe-akzent-hell); font-weight: 600; }
+body.mit-timer .kurz-hinweis { bottom: calc(var(--unten) + var(--timer-hoehe) + var(--abstand-3)); }
+@media (min-width: 900px) {
+  .kurz-hinweis { left: calc(var(--leiste-breite) + var(--abstand-4)); }
+}
 
 /* Kochen: Übersicht „Am Herd“ */
 
