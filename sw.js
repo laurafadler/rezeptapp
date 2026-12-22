@@ -2,32 +2,38 @@
 // Rezepte und Antworten der GitHub-API landen hier nie, die verwaltet js/daten.js.
 
 // Bei jeder Änderung an der App erhöhen, sonst bleiben Geräte auf dem alten Stand.
-const VERSION = 9;
+const VERSION = 10;
 
 // Muss alle Dateien der App enthalten. tests/app-dateien.test.js prüft das.
 const DATEIEN = [
   './',
   'index.html',
   'manifest.webmanifest',
+  'css/tokens.css',
   'css/stil.css',
   'js/app.js',
   'js/bildschirm.js',
   'js/daten.js',
+  'js/darstellung.js',
   'js/ansichten/ablegen.js',
   'js/ansichten/einrichten.js',
   'js/ansichten/element.js',
   'js/ansichten/karte.js',
   'js/ansichten/kochen.js',
+  'js/ansichten/rahmen.js',
   'js/ansichten/rezept.js',
   'js/ansichten/sammlungen.js',
   'js/ansichten/start.js',
+  'js/ansichten/symbole.js',
   'js/ansichten/timer.js',
   'js/logik/abgleich.js',
   'js/logik/anzeige.js',
+  'js/logik/kochstand.js',
   'js/logik/pruefung.js',
   'js/logik/sammlungen.js',
   'js/logik/schrittzutaten.js',
   'js/logik/suche.js',
+  'js/logik/timer.js',
   'js/logik/umrechnung.js',
   'js/logik/zutaten.js',
   'js/logik/zutatentext.js',

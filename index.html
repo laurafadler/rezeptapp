@@ -7,20 +7,21 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1b1816" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FAF8F3">
   <meta name="apple-mobile-web-app-title" content="Rezepte">
   <title>Rezepte</title>
   <link rel="icon" href="icons/topf.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/stil.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <div id="timer"></div>
   <div id="meldungen" role="status"></div>
   <main id="inhalt"><p class="status">Rezepte werden geladen …</p></main>
+  <div id="timer"></div>
+  <nav id="leiste" aria-label="Bereiche"></nav>
   <noscript>Bitte JavaScript einschalten, um die Rezepte zu sehen.</noscript>
 </body>
 </html>

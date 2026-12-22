@@ -40,8 +40,9 @@ export async function kochenAnsicht(id) {
     timerPlatz.replaceChildren();
     if (schritt.minuten !== null) {
       const knopf = element('button', { type: 'button', className: 'timer-start' }, `⏱️ Timer: ${zeitText(schritt.minuten)}`);
-      const name = `Schritt ${stand.nummer + 1}: ${rezept.titel}`;
-      knopf.addEventListener('click', () => starteTimer(name, schritt.minuten));
+      const name = `${rezept.titel} · Schritt ${stand.nummer + 1}`;
+      const nummer = stand.nummer;
+      knopf.addEventListener('click', () => starteTimer({ rezept: id, schritt: nummer, name, minuten: schritt.minuten }));
       timerPlatz.append(knopf);
     }
     const genannt = zutatenImSchritt(text, rezept.zutaten, zutaten);

@@ -1,0 +1,122 @@
+/* Design-Werte der Rezept-App (Richtung C, Farbschema „Salbei“)
+   Die App setzt auf <html> zwei Attribute:
+     data-schema = "salbei" | "terrakotta" | "pflaume"   (Einstellungen, Standard: salbei)
+     data-modus  = "hell" | "dunkel"                       (bei „Automatisch“ aus prefers-color-scheme)
+   Ohne Attribute gilt Salbei, hell oder dunkel nach Gerät. */
+
+:root {
+  /* Schrift: nur Systemschriften, nichts nachladen */
+  --schrift-serif: ui-serif, "New York", Georgia, "Times New Roman", serif;
+  --schrift-text: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Schriftgrößen */
+  --text-klein: 12px;     /* Großbuchstaben-Labels, letter-spacing: 0.12em bis 0.14em */
+  --text-s: 14px;
+  --text-m: 16px;         /* Fließtext, Eingabefelder (mind. 16px, sonst zoomt iOS) */
+  --text-l: 18px;         /* Schritte auf der Rezeptseite */
+  --titel-zeile: 19px;    /* Rezepttitel in Listen (Serif) */
+  --titel-s: 24px;        /* aufgeklapptes Rezept auf Start (Serif) */
+  --titel-m: 26px;        /* Abschnitte wie „Zutaten“ (Serif) */
+  --titel-l: 36px;        /* Seitentitel (Serif, Gewicht 400) */
+  --titel-xl: 44px;       /* „Heute“ auf Start (Serif, Gewicht 400) */
+  --schritt: 28px;        /* Schritttext im Kochmodus (Serif, Zeilenhöhe 1.3) */
+
+  /* Abstände */
+  --abstand-1: 4px;
+  --abstand-2: 8px;
+  --abstand-3: 12px;
+  --abstand-4: 16px;
+  --abstand-5: 20px;      /* Seitenrand links und rechts */
+  --abstand-6: 24px;
+
+  /* Ecken */
+  --radius-bild: 6px;
+  --radius-karte: 12px;
+  --radius-blatt: 20px;   /* Blätter von unten (Filter, Übernahme) */
+  --radius-pille: 999px;
+
+  /* Maße */
+  --tippflaeche: 44px;
+  --leiste-hoehe: 54px;   /* plus env(safe-area-inset-bottom) */
+  --timer-hoehe: 40px;
+  --inhalt-max: 720px;    /* größte Breite des Inhalts auf Tablet und PC */
+
+  /* Farben: Salbei, hell */
+  --farbe-grund: #FAF8F3;
+  --farbe-flaeche: #FFFFFF;
+  --farbe-feld: #EFEDE6;          /* Umschalter, Hintergrund von Segmenten */
+  --farbe-text: #23261F;
+  --farbe-neben: #6B6C66;         /* Nebentext, Labels */
+  --farbe-linie: #E6E2DA;
+  --farbe-akzent: #2F5E45;        /* Knöpfe, aktive Punkte, Nummern */
+  --farbe-auf-akzent: #FFFFFF;
+  --farbe-akzent-hell: #C3CC8E;   /* Zähler am Kochen-Symbol, Fortschritt, Abgehakt */
+  --farbe-auf-akzent-hell: #23261F;
+  --farbe-kachel: #EEF0E2;        /* Bildplatzhalter, gewählter Filter */
+  --farbe-timer: #2F5E45;
+  --farbe-auf-timer: #FFFFFF;
+  --farbe-hinweis: #F5F0DE;       /* „Bitte prüfen“ */
+  --farbe-hinweis-symbol: #7A5A12;
+  --farbe-abdunkeln: rgba(35, 38, 31, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-modus]) {
+    --farbe-grund: #161815; --farbe-flaeche: #20231F; --farbe-feld: #2A2E27;
+    --farbe-text: #ECEDE6; --farbe-neben: #A6A8A0; --farbe-linie: #34372F;
+    --farbe-akzent: #C3CC8E; --farbe-auf-akzent: #161815;
+    --farbe-akzent-hell: #C3CC8E; --farbe-auf-akzent-hell: #161815;
+    --farbe-kachel: #262B23; --farbe-timer: #2F5E45; --farbe-auf-timer: #ECEDE6;
+    --farbe-hinweis: #3A3420; --farbe-hinweis-symbol: #E3C77A; --farbe-abdunkeln: rgba(0, 0, 0, 0.6);
+  }
+}
+
+[data-schema="salbei"][data-modus="dunkel"] {
+  --farbe-grund: #161815; --farbe-flaeche: #20231F; --farbe-feld: #2A2E27;
+  --farbe-text: #ECEDE6; --farbe-neben: #A6A8A0; --farbe-linie: #34372F;
+  --farbe-akzent: #C3CC8E; --farbe-auf-akzent: #161815;
+  --farbe-akzent-hell: #C3CC8E; --farbe-auf-akzent-hell: #161815;
+  --farbe-kachel: #262B23; --farbe-timer: #2F5E45; --farbe-auf-timer: #ECEDE6;
+  --farbe-hinweis: #3A3420; --farbe-hinweis-symbol: #E3C77A; --farbe-abdunkeln: rgba(0, 0, 0, 0.6);
+}
+
+[data-schema="terrakotta"][data-modus="hell"] {
+  --farbe-grund: #FBF7F2; --farbe-flaeche: #FFFFFF; --farbe-feld: #F1E9E0;
+  --farbe-text: #2A211B; --farbe-neben: #6E655D; --farbe-linie: #EADFD3;
+  --farbe-akzent: #A8461F; --farbe-auf-akzent: #FFFFFF;
+  --farbe-akzent-hell: #F0C9B0; --farbe-auf-akzent-hell: #2A211B;
+  --farbe-kachel: #F3E6DA; --farbe-timer: #A8461F; --farbe-auf-timer: #FFFFFF;
+  --farbe-hinweis: #F5F0DE; --farbe-hinweis-symbol: #7A5A12; --farbe-abdunkeln: rgba(42, 33, 27, 0.6);
+}
+[data-schema="terrakotta"][data-modus="dunkel"] {
+  --farbe-grund: #1C1714; --farbe-flaeche: #28211D; --farbe-feld: #322923;
+  --farbe-text: #F3ECE4; --farbe-neben: #BBAEA2; --farbe-linie: #3A302A;
+  --farbe-akzent: #F0A07A; --farbe-auf-akzent: #1C1714;
+  --farbe-akzent-hell: #F0A07A; --farbe-auf-akzent-hell: #1C1714;
+  --farbe-kachel: #2E2420; --farbe-timer: #7A3418; --farbe-auf-timer: #F3ECE4;
+  --farbe-hinweis: #3A3420; --farbe-hinweis-symbol: #E3C77A; --farbe-abdunkeln: rgba(0, 0, 0, 0.6);
+}
+
+[data-schema="pflaume"][data-modus="hell"] {
+  --farbe-grund: #FAF7F5; --farbe-flaeche: #FFFFFF; --farbe-feld: #EFE8EB;
+  --farbe-text: #2D2326; --farbe-neben: #6D6468; --farbe-linie: #E8E0E3;
+  --farbe-akzent: #6E3552; --farbe-auf-akzent: #FFFFFF;
+  --farbe-akzent-hell: #E3B9CE; --farbe-auf-akzent-hell: #2D2326;
+  --farbe-kachel: #F1E7EC; --farbe-timer: #6E3552; --farbe-auf-timer: #FFFFFF;
+  --farbe-hinweis: #F5F0DE; --farbe-hinweis-symbol: #7A5A12; --farbe-abdunkeln: rgba(45, 35, 38, 0.6);
+}
+[data-schema="pflaume"][data-modus="dunkel"] {
+  --farbe-grund: #1B1618; --farbe-flaeche: #272023; --farbe-feld: #31292D;
+  --farbe-text: #F1E9EC; --farbe-neben: #B9AAB0; --farbe-linie: #3A3035;
+  --farbe-akzent: #E3A6C3; --farbe-auf-akzent: #1B1618;
+  --farbe-akzent-hell: #E3A6C3; --farbe-auf-akzent-hell: #1B1618;
+  --farbe-kachel: #2A2226; --farbe-timer: #5A2F45; --farbe-auf-timer: #F1E9EC;
+  --farbe-hinweis: #3A3420; --farbe-hinweis-symbol: #E3C77A; --farbe-abdunkeln: rgba(0, 0, 0, 0.6);
+}
+
+/* Ergänzt in der App: Fehlermeldungen (fehlt im Entwurf) */
+:root { --farbe-fehler: #A3211B; }
+[data-modus="dunkel"] { --farbe-fehler: #FF9D94; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-modus]) { --farbe-fehler: #FF9D94; }
+}

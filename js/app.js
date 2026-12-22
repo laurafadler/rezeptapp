@@ -1,12 +1,15 @@
 // Start der App. Wählt anhand der Adresse die passende Ansicht:
-//   #/                 Startseite
-//   #/rezept/<id>      Rezeptseite
-//   #/kochen/<id>      Kochmodus
+//   #/                 Start
+//   #/rezepte          alle Rezepte mit Suche und Filter
 //   #/sammlungen       alle Sammlungen
 //   #/sammlung/<name>  eine Sammlung
-//   #/einrichten       Zugangsschlüssel
+//   #/rezept/<id>      Rezeptseite
+//   #/kochen           Übersicht „Am Herd“
+//   #/kochen/<id>      Kochmodus
+//   #/einkauf          Einkaufsliste
+//   #/einstellungen    Darstellung und Zugangsschlüssel (früher #/einrichten)
 //   #/ablegen          Links, Text und Screenshots für später
-// Außerdem: Abgleich mit GitHub anstoßen, Meldungen zeigen, Service Worker anmelden.
+// Außerdem: Leiste und Timer-Streifen, Abgleich mit GitHub, Meldungen, Service Worker.
 
 import { ablegenAnsicht } from './ansichten/ablegen.js';
 import { einrichtenAnsicht } from './ansichten/einrichten.js';
@@ -15,8 +18,16 @@ import { kochenAnsicht } from './ansichten/kochen.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
 import { sammlungAnsicht, sammlungenAnsicht } from './ansichten/sammlungen.js';
 import { startAnsicht } from './ansichten/start.js';
+import { aktualisiereRahmen } from './ansichten/rahmen.js';
+import { setzeBeimAntippen } from './ansichten/timer.js';
 import { gibBildschirmFrei } from './bildschirm.js';
-import { gleicheAb, istEingerichtet, ladeFehlerhafte, ladeRezepte } from './daten.js';
+import {
+  gleicheAb, istEingerichtet, ladeFehlerhafte, ladeKochstand, ladeRezepte, speichereKochstand,
+} from './daten.js';
+import { wendeDarstellungAn } from './darstellung.js';
+import { setzeSchritt } from './logik/kochstand.js';
+
+wendeDarstellungAn();
 
 const inhalt = document.querySelector('#inhalt');
 const meldungen = document.querySelector('#meldungen');
@@ -27,7 +38,7 @@ let aufruf = 0;
 let gezeigteAdresse = null;
 
 // Seiten mit Eingabefeldern zeichnet der Abgleich nicht neu, auch nicht, während jemand sucht
-const hatEingabe = () => ['#/einrichten', '#/ablegen'].includes(location.hash)
+const hatEingabe = () => ['#/einrichten', '#/einstellungen', '#/ablegen'].includes(location.hash)
   || Boolean(document.activeElement?.matches('input, textarea, select'));
 
 /** Name der Sammlung aus der Adresse, sonst null. */
@@ -40,6 +51,9 @@ function sammlungAus(adresse) {
   }
 }
 
+/** Vorläufige Seite für Bereiche, die noch gebaut werden. */
+const platzhalter = (titel, text) => ({ titel, inhalt: [element('h1', {}, titel), element('p', { className: 'neben' }, text)] });
+
 // Letzte Seite mit einer Rezeptliste, dorthin führt der Zurück-Link im Rezept
 let herkunft = '#/';
 
@@ -50,13 +64,15 @@ function waehleAnsicht() {
     return sammlungAnsicht(sammlung);
   }
   if (location.hash === '#/sammlungen') return sammlungenAnsicht();
-  if (location.hash === '#/einrichten') return einrichtenAnsicht(nachWechsel);
+  if (location.hash === '#/einrichten' || location.hash === '#/einstellungen') return einrichtenAnsicht(nachWechsel);
+  if (location.hash === '#/kochen') return platzhalter('Am Herd', 'Gerade ist nichts am Herd.');
+  if (location.hash === '#/einkauf') return platzhalter('Einkauf', 'Die Einkaufslisten kommen bald.');
   if (location.hash === '#/ablegen') return ablegenAnsicht();
   const kochen = location.hash.match(/^#\/kochen\/([a-z0-9-]+)$/);
   if (kochen) return kochenAnsicht(kochen[1]);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
   if (treffer) return rezeptAnsicht(treffer[1], zurueckLink(herkunft, sammlungAus(herkunft) || undefined));
-  herkunft = '#/';
+  herkunft = location.hash === '#/rezepte' ? '#/rezepte' : '#/';
   return startAnsicht();
 }
 
@@ -84,6 +100,7 @@ async function zeige() {
   gezeigteAdresse = adresse;
 
   if (!ansicht.kochmodus) gibBildschirmFrei();
+  aktualisiereRahmen({ adresse, laufend: ladeKochstand().laufend.length, vollbild: Boolean(ansicht.kochmodus) });
   document.title = ansicht.titel;
   inhalt.replaceChildren(...ansicht.inhalt);
   // Beim Aktualisieren derselben Seite an der gleichen Stelle bleiben
@@ -177,6 +194,17 @@ async function meldeServiceWorkerAn() {
 }
 
 // ---------- Start ----------
+
+// Antippen des Timer-Streifens öffnet den Kochmodus bei diesem Schritt
+setzeBeimAntippen(({ rezept, schritt }) => {
+  if (rezept === null) {
+    location.hash = '#/kochen';
+    return;
+  }
+  if (schritt !== null) speichereKochstand(setzeSchritt(ladeKochstand(), rezept, schritt));
+  if (location.hash === `#/kochen/${rezept}`) zeige();
+  else location.hash = `#/kochen/${rezept}`;
+});
 
 window.addEventListener('hashchange', zeige);
 window.addEventListener('online', starteAbgleich);

@@ -4,6 +4,7 @@
 
 import { vergleiche } from './logik/abgleich.js';
 import { pruefeRezept } from './logik/pruefung.js';
+import { ergaenzeTimer } from './logik/timer.js';
 
 const BEISPIELE = new URL('../beispiele/', import.meta.url);
 const UMRECHNUNG = new URL('../daten/umrechnung.json', import.meta.url);
@@ -21,6 +22,8 @@ const ABGLEICH = 'rezeptapp:abgleich';
 const ENTWURF = 'rezeptapp:ablage-entwurf';
 const FAVORITEN = 'rezeptapp:favoriten';
 const TIMER = 'rezeptapp:timer';
+const KOCHEN = 'rezeptapp:kochen';
+const DARSTELLUNG = 'rezeptapp:darstellung';
 
 // Frühere Versionen haben Häkchen an den Zutaten gespeichert. Die werden nicht mehr gebraucht.
 try {
@@ -109,6 +112,7 @@ export async function entferneZugang() {
   localStorage.removeItem(ENTWURF);
   localStorage.removeItem(FAVORITEN);
   localStorage.removeItem(TIMER);
+  localStorage.removeItem(KOCHEN);
   vergissGeladenes();
   await leereSpeicher();
 }
@@ -536,11 +540,67 @@ function schreibeListe(name, liste) {
   }
 }
 
-/** Laufende Timer: { name, ende } mit ende in Millisekunden. So überstehen sie ein Neuladen der App. */
+/** Laufende Timer, Format siehe logik/timer.js. So überstehen sie ein Neuladen der App. */
 export function ladeTimer() {
-  return liesListe(TIMER).filter(({ name, ende } = {}) => typeof name === 'string' && Number.isFinite(ende));
+  const jetzt = Date.now();
+  return liesListe(TIMER)
+    .filter(({ name, ende } = {}) => typeof name === 'string' && Number.isFinite(ende))
+    .map((timer) => ergaenzeTimer(timer, jetzt));
 }
 
 export function speichereTimer(liste) {
   return schreibeListe(TIMER, liste);
+}
+
+// ---------- Einstellungen und Kochen auf diesem Gerät ----------
+
+function liesObjekt(name) {
+  try {
+    const wert = JSON.parse(localStorage.getItem(name));
+    return wert !== null && typeof wert === 'object' && !Array.isArray(wert) ? wert : {};
+  } catch {
+    return {};
+  }
+}
+
+function schreibeObjekt(name, wert) {
+  try {
+    localStorage.setItem(name, JSON.stringify(wert));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const MODI = ['automatisch', 'hell', 'dunkel'];
+export const SCHEMAS = ['salbei', 'terrakotta', 'pflaume'];
+
+/** Hell, Dunkel oder Automatisch und das Farbschema. Gilt nur auf diesem Gerät. */
+export function ladeDarstellung() {
+  const { modus, schema } = liesObjekt(DARSTELLUNG);
+  return { modus: MODI.includes(modus) ? modus : 'automatisch', schema: SCHEMAS.includes(schema) ? schema : 'salbei' };
+}
+
+export function speichereDarstellung(darstellung) {
+  return schreibeObjekt(DARSTELLUNG, { ...ladeDarstellung(), ...darstellung });
+}
+
+/**
+ * Was gerade gekocht wird und was zuletzt gekocht wurde:
+ * { laufend: [{ id, schritt, portionen }], zuletzt: [{ id, datum }] }
+ * schritt zählt ab 0, portionen ist null, wenn das Rezept keine nennt, datum ist „JJJJ-MM-TT“.
+ */
+export function ladeKochstand() {
+  const { laufend, zuletzt } = liesObjekt(KOCHEN);
+  const liste = (wert) => (Array.isArray(wert) ? wert.filter((eintrag) => typeof eintrag?.id === 'string') : []);
+  return {
+    laufend: liste(laufend).map(({ id, schritt, portionen }) => ({
+      id, schritt: Number.isInteger(schritt) && schritt >= 0 ? schritt : 0, portionen: Number.isFinite(portionen) ? portionen : null,
+    })),
+    zuletzt: liste(zuletzt).filter(({ datum }) => typeof datum === 'string').map(({ id, datum }) => ({ id, datum })),
+  };
+}
+
+export function speichereKochstand(stand) {
+  return schreibeObjekt(KOCHEN, stand);
 }
