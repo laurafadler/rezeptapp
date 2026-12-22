@@ -7,7 +7,7 @@
 
 import { kurzTitel, mengeText } from './anzeige.js';
 import { rechneZutat, rundeMenge } from './umrechnung.js';
-import { ABTEILUNGEN, abteilungVon } from './zutaten.js';
+import { ABTEILUNGEN, abteilungVon, symbolVon } from './zutaten.js';
 import { findeZutat } from './zutatentext.js';
 
 /** Kurze zufällige Kennung für Einträge, z. B. „k3f9x2“. zufall liefert Zahlen zwischen 0 und 1. */
@@ -173,6 +173,7 @@ export function ordneListe(liste, { zutaten, einheiten, titel = new Map() }) {
       menge: mengeSumme(eintraege, einheiten),
       herkunft: herkunft.join(', '),
       abteilung: erster.zutat ? abteilungVon(erster.zutat, zutaten) : 'Sonstiges',
+      symbol: erster.zutat ? symbolVon(erster.zutat, zutaten) : null,
       erledigt: erster.erledigt,
     };
   }).sort((a, b) => a.name.localeCompare(b.name, 'de'));

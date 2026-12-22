@@ -822,6 +822,9 @@ main > .rund { margin-bottom: var(--abstand-4); }
   border-radius: 50%;
 }
 .haken-kreis .zeichen { width: 15px; height: 15px; }
+.einkauf-zeile .symbol { flex: none; width: 26px; font-size: 22px; }
+.einkauf-zeile .symbol.buchstabe { height: 26px; font-size: 12px; }
+.einkauf-zeile.erledigt .symbol { opacity: 0.45; }
 .einkauf-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .einkauf-text small { color: var(--farbe-neben); font-size: var(--text-s); }
 .einkauf-menge { color: var(--farbe-neben); font-size: var(--text-s); text-align: right; }

@@ -56,6 +56,7 @@ export function zeigeKurzHinweis(text, { knopf = null, aktion = null } = {}) {
 function zeile(eintrag, listeId) {
   const knopf = element('button', { type: 'button', className: `einkauf-zeile${eintrag.erledigt ? ' erledigt' : ''}`, ariaPressed: String(eintrag.erledigt) },
     element('span', { className: 'haken-kreis', ariaHidden: 'true' }, eintrag.erledigt ? symbol('haken') : null),
+    zutatSymbol(eintrag.symbol, eintrag.name),
     element('span', { className: 'einkauf-text' },
       element('span', { className: 'einkauf-name' }, eintrag.name),
       eintrag.herkunft ? element('small', {}, eintrag.herkunft) : null),
