@@ -546,6 +546,128 @@ body.blatt-offen #leiste, body.blatt-offen #timer { display: none; }
 .blatt-fuss { flex: none; padding: var(--abstand-3) var(--abstand-5) calc(var(--abstand-4) + env(safe-area-inset-bottom)); }
 .filter-gruppe h3 { margin-top: var(--abstand-5); }
 
+/* Rezeptseite */
+
+.rezept-bild {
+  position: relative;
+  margin: calc((env(safe-area-inset-top) + var(--abstand-6)) * -1) calc(var(--abstand-5) * -1) var(--abstand-5);
+}
+#meldungen:not(:empty) + main .rezept-bild { margin-top: calc(var(--abstand-4) * -1); }
+.rezept-bild .bildflaeche { height: calc(290px + env(safe-area-inset-top)); aspect-ratio: auto; border-radius: 0; }
+.bild-knoepfe {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--abstand-3));
+  right: var(--abstand-4);
+  left: var(--abstand-4);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.bild-knoepfe .rund {
+  border: 0;
+  background: color-mix(in srgb, var(--farbe-flaeche) 92%, transparent);
+  pointer-events: auto;
+}
+.bild-knoepfe .rund[aria-pressed="true"] { color: var(--farbe-akzent); }
+main > .rund { margin-bottom: var(--abstand-4); }
+
+.rezept > * { min-width: 0; }
+.rezept .art { margin: 0 0 var(--abstand-2); color: var(--farbe-akzent); }
+.rezept h1 { margin: 0 0 var(--abstand-2); font-size: 32px; }
+.beschreibung { color: var(--farbe-neben); font: italic var(--text-m)/1.45 var(--schrift-serif); }
+.eckdaten {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: var(--abstand-4) 0 var(--abstand-2);
+  border-top: 1px solid var(--farbe-linie);
+  border-bottom: 1px solid var(--farbe-linie);
+}
+.eckdaten > div { display: grid; justify-items: center; align-content: center; gap: 2px; padding: var(--abstand-3) var(--abstand-1); text-align: center; }
+.eckdaten > div + div { border-left: 1px solid var(--farbe-linie); }
+.eckdaten strong { font: 400 var(--text-l)/1.3 var(--schrift-serif); }
+.eckdaten .label { margin: 0; font-size: 10px; }
+
+.aktionen { display: flex; gap: var(--abstand-3); margin: var(--abstand-4) 0 var(--abstand-5); }
+.aktionen .knopf { flex: 1; min-height: 52px; }
+
+.pruefen {
+  display: flex;
+  gap: var(--abstand-3);
+  margin-bottom: var(--abstand-6);
+  padding: var(--abstand-4);
+  border-radius: var(--radius-karte);
+  background: var(--farbe-hinweis);
+  font-size: var(--text-s);
+}
+.pruefen > .zeichen { width: 20px; height: 20px; color: var(--farbe-hinweis-symbol); }
+.pruefen h2 { margin: 0 0 var(--abstand-1); font: 600 var(--text-s)/1.4 var(--schrift-text); }
+.pruefen li + li { margin-top: var(--abstand-1); }
+
+.abschnitt-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--abstand-2); margin-bottom: var(--abstand-1); }
+.abschnitt-kopf h2 { margin: 0; }
+.zutaten, .schritte, .notizen { margin-bottom: var(--abstand-6); }
+
+.portionen { display: inline-flex; align-items: center; border: 1px solid var(--farbe-linie); border-radius: var(--radius-pille); background: var(--farbe-flaeche); }
+.portionen button { min-width: var(--tippflaeche); min-height: 40px; padding: 0; border: 0; background: none; color: var(--farbe-akzent); font-size: 20px; }
+.portionen output { padding: 0 var(--abstand-1); font-size: var(--text-s); white-space: nowrap; }
+
+.zutaten-zeilen h3 { margin: var(--abstand-5) 0 0; }
+.zutaten-zeilen li {
+  display: grid;
+  grid-template-columns: 28px 96px minmax(0, 1fr);
+  column-gap: var(--abstand-3);
+  align-items: baseline;
+  padding: var(--abstand-3) 0;
+  border-bottom: 1px solid var(--farbe-linie);
+}
+.zutaten-zeilen .symbol { width: 28px; height: 28px; align-self: center; font-size: 20px; }
+.zutaten-zeilen .buchstabe { font-size: 12px; }
+.zutaten-zeilen .menge { font-weight: 700; }
+/* Umgerechnete Menge: sieht aus wie Text, lässt sich antippen und zeigt das Original */
+.zutaten-zeilen button.menge {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+.zutaten-zeilen .original { grid-column: 2 / -1; margin-top: var(--abstand-1); color: var(--farbe-neben); font-size: var(--text-s); }
+.zutaten-zeilen .original[hidden], .fussnote[hidden] { display: none; }
+.fussnote { margin: var(--abstand-2) 0 0; color: var(--farbe-neben); font-size: var(--text-klein); }
+.geschaetzt {
+  display: inline-block;
+  margin-left: .45rem;
+  padding: 0 .4rem;
+  border: 1px dashed var(--farbe-neben);
+  border-radius: .4rem;
+  color: var(--farbe-neben);
+  font-size: .75rem;
+  font-weight: 400;
+  line-height: 1.5;
+  vertical-align: .1em;
+  white-space: nowrap;
+}
+
+.schritte li { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--abstand-3); padding: var(--abstand-3) 0; }
+.schritt-nummer { color: var(--farbe-akzent); font: var(--text-l)/1.45 var(--schrift-serif); }
+.schritte p { margin: 0; font-size: var(--text-l); line-height: 1.45; }
+.timer-knopf { margin-top: var(--abstand-2); color: var(--farbe-akzent); font-variant-numeric: tabular-nums; }
+.notizen p { margin: 0; white-space: pre-line; }
+.quelle { color: var(--farbe-neben); font-size: var(--text-s); }
+
+@media (min-width: 900px) {
+  .rezept-bild { margin: 0 0 var(--abstand-5); }
+  .rezept-bild .bildflaeche { height: 380px; border-radius: var(--radius-bild); }
+  .bild-knoepfe { top: var(--abstand-3); }
+}
+
 /* ---------- Seiten aus der Zeit vor dem Umbau, werden Schritt für Schritt ersetzt ---------- */
 
 /* Einrichten */
@@ -572,98 +694,7 @@ body.blatt-offen #leiste, body.blatt-offen #timer { display: none; }
 .erfolg:empty { display: none; }
 .fehler:empty { display: none; }
 
-/* Rezeptseite */
-
-
-.rezept { display: grid; gap: 1.5rem; }
-.rezept > * { min-width: 0; }
-.rezept header { display: grid; gap: 1rem; }
-.rezept header .bild { border-radius: 1rem; }
-.rezept h1 { margin-bottom: .5rem; }
-
-.tags { display: flex; flex-wrap: wrap; gap: .4rem; }
-.tags li {
-  padding: .1rem .7rem;
-  border: 1px solid var(--farbe-linie);
-  border-radius: 1rem;
-  color: var(--farbe-neben);
-  font-size: .9rem;
-}
-
-.geschaetzt {
-  display: inline-block;
-  margin-left: .45rem;
-  padding: 0 .4rem;
-  border: 1px dashed var(--farbe-neben);
-  border-radius: .4rem;
-  color: var(--farbe-neben);
-  font-size: .75rem;
-  font-weight: 400;
-  line-height: 1.5;
-  vertical-align: .1em;
-  white-space: nowrap;
-}
-
-.hinweis { padding: 1rem; border-radius: 1rem; background: var(--farbe-hinweis); }
-.notizen p { margin: 0; white-space: pre-line; }
-
-.spalten { display: grid; gap: 1.5rem; }
-
-.zutaten {
-  padding: 1rem;
-  border: 1px solid var(--farbe-linie);
-  border-radius: 1rem;
-  background: var(--farbe-flaeche);
-}
-.zutaten-zeilen li { display: grid; grid-template-columns: 1.75rem 1fr; column-gap: .6rem; align-items: center; padding: .5rem 0; }
-.zutaten-zeilen .symbol { width: 1.75rem; height: 1.75rem; font-size: 1.35rem; }
-.zutaten-zeilen .buchstabe { font-size: .85rem; }
-.zutaten-zeilen li + li { border-top: 1px solid var(--farbe-linie); }
-/* Umgerechnete Menge: sieht aus wie Text, lässt sich antippen und zeigt das Original */
-.zutaten-zeilen button.menge {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px dotted currentColor;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-}
-.zutaten-zeilen .original { grid-column: 2; margin-top: .2rem; color: var(--farbe-neben); }
-.zutaten-zeilen .original[hidden] { display: none; }
-
-.portionen { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
-.portionen button { min-width: 2.75rem; font-size: 1.25rem; font-weight: 700; }
-.portionen button.zuruecksetzen { font-size: 1rem; font-weight: 400; }
-.portionen output { min-width: 6rem; text-align: center; font-weight: 600; }
-
-.schritte ol { counter-reset: schritt; }
-.schritte li {
-  position: relative;
-  padding: 0 0 1.25rem 2.75rem;
-  font-size: 1.2rem;
-  counter-increment: schritt;
-}
-.schritte li::before {
-  content: counter(schritt);
-  position: absolute;
-  left: 0;
-  color: var(--farbe-akzent);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-@media (min-width: 700px) {
-  .rezept header { grid-template-columns: 2fr 3fr; align-items: center; gap: 2rem; }
-  .spalten { grid-template-columns: 2fr 3fr; align-items: start; gap: 2rem; }
-}
-
-/* Favoriten und Kochmodus */
-
-.aktionen { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
+/* Kochmodus */
 
 .kochen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 44rem; padding-bottom: 5rem; }
 .kochen h1 { margin: 0; font-size: 1.15rem; color: var(--farbe-neben); }

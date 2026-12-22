@@ -1,38 +1,41 @@
-// Rezeptseite: Zutaten mit Portionsrechner, Schritte, Notizen und Quelle.
+// Rezeptseite: großes Bild, Eckdaten, Zutaten mit Portionsrechner, Schritte mit Timer, Notizen und Quelle.
 
 import { ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit } from '../daten.js';
-import { mengeText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
+import { kurzTitel, mengeText, restText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
-import { symbolVon } from '../logik/zutaten.js';
+import { restVon, timerVon } from '../logik/timer.js';
 import { rechneZutat } from '../logik/umrechnung.js';
-import { element, rezeptBild, zurueckLink, zutatSymbol } from './element.js';
+import { hauptSymbol, symbolVon } from '../logik/zutaten.js';
+import { element, rezeptBild, zutatSymbol } from './element.js';
+import { symbol } from './symbole.js';
+import { beobachteTimer, starteTimer } from './timer.js';
 
 // Geschätzte Angaben stehen nicht in der Quelle. Sie bekommen „ca.“ und ein Schild.
 export const geschaetztSchild = (angabe) => (angabe?.geschaetzt ? element('small', { className: 'geschaetzt' }, 'geschätzt') : null);
 const ca = (angabe, text) => (angabe?.geschaetzt && text !== '' ? `ca. ${text}` : text);
 
-function eckdaten(rezept) {
-  const { portionen, zeit } = rezept;
-  const { aktiv, gesamt } = zeit;
-  const teile = [
-    portionen.menge === null ? '' : ca(portionen, `${portionen.menge.toLocaleString('de-DE')} ${portionen.einheit}`),
-    gesamt === null ? '' : ca(zeit, `${zeitText(gesamt)} gesamt`),
-    aktiv === null || aktiv === gesamt ? '' : ca(zeit, `${zeitText(aktiv)} aktiv`),
-  ];
-  return element('p', { className: 'neben' }, teile.filter(Boolean).join(' · '),
-    geschaetztSchild(portionen) ?? geschaetztSchild(zeit));
+const QUELLEN = { instagram: 'Instagram', chefkoch: 'Chefkoch', kptncook: 'KptnCook', tiktok: 'TikTok', youtube: 'YouTube' };
+
+function eckdaten({ portionen, zeit }) {
+  const zelle = (wert, name) => element('div', {}, element('strong', {}, wert), element('span', { className: 'label' }, name));
+  const zellen = [
+    zeit.gesamt === null ? null : zelle(ca(zeit, zeitText(zeit.gesamt)), 'gesamt'),
+    zeit.aktiv === null || zeit.aktiv === zeit.gesamt ? null : zelle(ca(zeit, zeitText(zeit.aktiv)), 'aktiv'),
+    portionen.menge === null ? null : zelle(ca(portionen, portionen.menge.toLocaleString('de-DE')), portionen.einheit),
+  ].filter(Boolean);
+  if (zellen.length === 0) return null;
+  return element('div', { className: 'eckdaten' }, ...zellen);
 }
 
-// Eine Zutatenzeile. Umgerechnete Mengen zeigen auf Antippen den Wortlaut der Quelle.
+// Eine Zutatenzeile: Emoji, Menge, Name. Umgerechnete Mengen zeigen auf Antippen den Wortlaut der Quelle.
 export function zutatZeile(zutat, faktor, umrechnung, zutaten) {
   const eintrag = zutaten[zutat.zutat];
-  const symbol = zutatSymbol(symbolVon(zutat.zutat, zutaten), eintrag?.name ?? zutat.name);
+  const emoji = zutatSymbol(symbolVon(zutat.zutat, zutaten), eintrag?.name ?? zutat.name);
   const ergebnis = rechneZutat(zutat, faktor, umrechnung);
   const text = mengeText(ergebnis, umrechnung.einheiten);
   const menge = text !== '' && (ergebnis.ungefaehr || zutat.geschaetzt) ? `ca. ${text}` : text;
-  const name = [' ', zutat.name, geschaetztSchild(zutat)];
-  if (menge === '') return element('li', {}, symbol, element('span', {}, zutat.name, geschaetztSchild(zutat)));
-  if (!ergebnis.umgerechnet) return element('li', {}, symbol, element('span', {}, element('strong', {}, menge), ...name));
+  const name = element('span', { className: 'zutat-name' }, zutat.name, geschaetztSchild(zutat));
+  if (!ergebnis.umgerechnet) return element('li', {}, emoji, element('strong', { className: 'menge' }, menge), name);
 
   const original = element('small', { className: 'original', hidden: true }, `Original: ${zutat.original}`);
   const knopf = element('button', { type: 'button', className: 'menge', ariaExpanded: 'false', title: 'Original zeigen' }, menge);
@@ -40,10 +43,10 @@ export function zutatZeile(zutat, faktor, umrechnung, zutaten) {
     original.hidden = !original.hidden;
     knopf.ariaExpanded = String(!original.hidden);
   });
-  return element('li', {}, symbol, element('span', {}, knopf, ...name), original);
+  return element('li', {}, emoji, knopf, name, original);
 }
 
-// Gewählte Portionen je Rezept, solange die App offen ist. Der Kochmodus rechnet damit weiter.
+// Gewählte Portionen je Rezept, solange die App offen ist. Der Kochmodus übernimmt sie beim Start.
 const gewaehlt = new Map();
 
 /** anzahl ist null, wenn das Rezept keine Portionen nennt. */
@@ -59,13 +62,11 @@ function portionsRechner(rezept, beiAenderung) {
   const schritt = portionen.menge < 2 ? 0.5 : 1;
   let { anzahl } = gewaehltePortionen(rezept);
   const anzeige = element('output', { ariaLive: 'polite' });
-  const weniger = element('button', { type: 'button', ariaLabel: 'Weniger' }, '−');
-  const mehr = element('button', { type: 'button', ariaLabel: 'Mehr' }, '+');
-  const zurueck = element('button', { type: 'button', className: 'zuruecksetzen' }, 'Original');
+  const weniger = element('button', { type: 'button', ariaLabel: 'Weniger Portionen' }, '−');
+  const mehr = element('button', { type: 'button', ariaLabel: 'Mehr Portionen' }, '+');
   const zeige = () => {
     anzeige.value = `${anzahl.toLocaleString('de-DE')} ${portionen.einheit}`;
     weniger.disabled = anzahl <= schritt;
-    zurueck.hidden = anzahl === portionen.menge;
     beiAenderung(anzahl / portionen.menge);
   };
   const aendere = (neu) => {
@@ -76,8 +77,7 @@ function portionsRechner(rezept, beiAenderung) {
   };
   weniger.addEventListener('click', () => aendere(Math.max(schritt, Math.ceil(anzahl / schritt - 1) * schritt)));
   mehr.addEventListener('click', () => aendere(Math.floor(anzahl / schritt + 1) * schritt));
-  zurueck.addEventListener('click', () => aendere(portionen.menge));
-  return { knoepfe: element('div', { className: 'portionen' }, weniger, anzeige, mehr, zurueck), zeige };
+  return { knoepfe: element('div', { className: 'portionen' }, weniger, anzeige, mehr), zeige };
 }
 
 /** Alle Zutaten mit ihren Gruppen. */
@@ -91,48 +91,74 @@ export function zutatenListe(rezept, faktor, umrechnung, zutaten) {
 
 function zutatenBereich(rezept, umrechnung, zutaten) {
   const liste = element('div', {});
-  const zeichne = (faktor) => liste.replaceChildren(zutatenListe(rezept, faktor, umrechnung, zutaten));
-
+  const fussnote = element('p', { className: 'fussnote' }, '„ca.“ heißt umgerechnet. Antippen zeigt die Angabe der Quelle.');
+  const zeichne = (faktor) => {
+    liste.replaceChildren(zutatenListe(rezept, faktor, umrechnung, zutaten));
+    fussnote.hidden = !liste.querySelector('button.menge');
+  };
   // Ohne Portionsangabe gibt es nichts hochzurechnen, umgerechnet wird trotzdem.
   const rechner = rezept.portionen.menge === null ? null : portionsRechner(rezept, zeichne);
   if (rechner === null) zeichne(1);
   else rechner.zeige();
-  return element('section', { className: 'zutaten' }, element('h2', {}, 'Zutaten'), rechner?.knoepfe ?? null, liste);
+  return element('section', { className: 'zutaten' },
+    element('header', { className: 'abschnitt-kopf' }, element('h2', {}, 'Zutaten'), rechner?.knoepfe ?? null),
+    liste, fussnote);
+}
+
+/** Knopf „Timer 15 Min.“, zeigt die Restzeit, solange der Timer läuft. */
+export function timerKnopf(rezept, nummer) {
+  const { minuten } = rezept.schritte[nummer];
+  const beschriftung = element('span', {});
+  const knopf = element('button', { type: 'button', className: 'pille klein timer-knopf' }, symbol('uhr'), beschriftung);
+  knopf.addEventListener('click', () => starteTimer({
+    rezept: rezept.id, schritt: nummer, name: `${kurzTitel(rezept.titel)} · Schritt ${nummer + 1}`, minuten,
+  }));
+  beobachteTimer((timer, jetzt) => {
+    if (!knopf.isConnected && beschriftung.textContent !== '') return false;
+    const laufend = timerVon(timer, rezept.id, nummer);
+    const text = laufend ? `Timer läuft · ${restText(restVon(laufend, jetzt))}` : `Timer ${zeitText(minuten)}`;
+    if (beschriftung.textContent !== text) beschriftung.textContent = text;
+    return true;
+  });
+  return knopf;
 }
 
 function schritteBereich(rezept) {
   return element('section', { className: 'schritte' },
     element('h2', {}, 'Zubereitung'),
-    element('ol', {}, ...rezept.schritte.map((schritt) => element('li', {}, schrittText(schritt), geschaetztSchild(schritt)))));
+    element('ol', {}, ...rezept.schritte.map((schritt, nummer) => element('li', {},
+      element('span', { className: 'schritt-nummer', ariaHidden: 'true' }, String(nummer + 1)),
+      element('div', {},
+        element('p', {}, schrittText(schritt), geschaetztSchild(schritt)),
+        schritt.minuten === null ? null : timerKnopf(rezept, nummer))))));
 }
 
 function hinweisBereich(rezept) {
   if (rezept.pruefen.length === 0) return null;
-  return element('section', { className: 'hinweis' },
-    element('h2', {}, 'Bitte prüfen'),
-    element('ul', {}, ...rezept.pruefen.map((punkt) => element('li', {}, punkt))));
+  return element('section', { className: 'pruefen' },
+    symbol('hinweis'),
+    element('div', {},
+      element('h2', {}, 'Bitte prüfen'),
+      element('ul', {}, ...rezept.pruefen.map((punkt) => element('li', {}, punkt)))));
 }
 
 function notizenBereich(rezept) {
   if (rezept.notizen === '') return null;
-  return element('section', { className: 'notizen' },
-    element('h2', {}, 'Notizen'),
-    element('p', {}, rezept.notizen));
+  return element('section', { className: 'notizen' }, element('h2', {}, 'Notizen'), element('p', {}, rezept.notizen));
 }
 
 function quelleZeile({ typ, name, url }) {
-  const text = name || typ;
-  return element('p', { className: 'neben' }, 'Quelle: ',
-    istSichererLink(url)
-      ? element('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text)
-      : text);
+  const ort = QUELLEN[typ] ?? '';
+  const text = name && ort ? `${name} auf ${ort}` : name || ort || typ;
+  return element('p', { className: 'quelle' }, 'Quelle: ',
+    istSichererLink(url) ? element('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : text);
 }
 
 function favoritKnopf(rezept) {
   let istFavorit = rezept.favorit;
-  const knopf = element('button', { type: 'button', className: 'favorit' });
+  const knopf = element('button', { type: 'button', className: 'rund', ariaLabel: 'Favorit' });
   const zeige = () => {
-    knopf.textContent = istFavorit ? '❤️ Favorit' : '🤍 Favorit';
+    knopf.replaceChildren(symbol('herz', { gefuellt: istFavorit }));
     knopf.ariaPressed = String(istFavorit);
   };
   knopf.addEventListener('click', () => {
@@ -143,37 +169,32 @@ function favoritKnopf(rezept) {
   return knopf;
 }
 
-/** zurueck: Link zur Startseite oder zu der Sammlung, aus der man kam. */
-export async function rezeptAnsicht(id, zurueck = zurueckLink()) {
+/** zurueck: Adresse der Seite, aus der man kam (Rezepte, eine Sammlung oder Start). */
+export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
   const [rezept, umrechnung, zutaten] = await Promise.all([ladeRezept(id), ladeUmrechnung(), ladeZutaten()]);
+  const zurueckKnopf = element('a', { className: 'rund', href: zurueck, ariaLabel: 'Zurück' }, symbol('zurueck'));
   if (!rezept) {
-    return {
-      titel: 'Nicht gefunden',
-      inhalt: [zurueck, element('h1', {}, 'Dieses Rezept gibt es nicht.')],
-    };
+    return { titel: 'Nicht gefunden', inhalt: [zurueckKnopf, element('h1', {}, 'Dieses Rezept gibt es nicht.')] };
   }
-  const tags = Object.values(rezept.tags).flat();
+  const art = [...(rezept.tags.gericht ?? []), ...(rezept.tags.ernaehrung ?? [])];
   return {
     titel: rezept.titel,
     inhalt: [
-      zurueck,
+      element('div', { className: 'rezept-bild' },
+        rezeptBild(ladeBildAdresse(rezept), hauptSymbol(rezept, zutaten)),
+        element('div', { className: 'bild-knoepfe' }, zurueckKnopf, favoritKnopf(rezept))),
       element('article', { className: 'rezept' },
         element('header', {},
-          rezeptBild(ladeBildAdresse(rezept)),
-          element('div', {},
-            element('h1', {}, rezept.titel),
-            rezept.beschreibung === '' ? null : element('p', {}, rezept.beschreibung),
-            eckdaten(rezept),
-            element('div', { className: 'aktionen' },
-              element('a', { className: 'knopf wichtig', href: `#/kochen/${rezept.id}` }, '👩‍🍳 Kochmodus'),
-              favoritKnopf(rezept)),
-            tags.length === 0
-              ? null
-              : element('ul', { className: 'tags' }, ...tags.map((tag) => element('li', {}, tag))))),
+          art.length === 0 ? null : element('p', { className: 'label art' }, art.join(' · ')),
+          element('h1', {}, rezept.titel),
+          rezept.beschreibung === '' ? null : element('p', { className: 'beschreibung' }, rezept.beschreibung),
+          eckdaten(rezept),
+          geschaetztSchild(rezept.portionen) ?? geschaetztSchild(rezept.zeit)),
+        element('div', { className: 'aktionen' },
+          element('a', { className: 'knopf', href: `#/kochen/${rezept.id}` }, symbol('kochen'), 'Kochen starten')),
         hinweisBereich(rezept),
-        element('div', { className: 'spalten' },
-          zutatenBereich(rezept, umrechnung, zutaten),
-          schritteBereich(rezept)),
+        zutatenBereich(rezept, umrechnung, zutaten),
+        schritteBereich(rezept),
         notizenBereich(rezept),
         quelleZeile(rezept.quelle)),
     ],

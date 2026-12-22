@@ -13,7 +13,7 @@
 
 import { ablegenAnsicht } from './ansichten/ablegen.js';
 import { einrichtenAnsicht } from './ansichten/einrichten.js';
-import { element, zurueckLink } from './ansichten/element.js';
+import { element } from './ansichten/element.js';
 import { kochenAnsicht } from './ansichten/kochen.js';
 import { rezeptAnsicht } from './ansichten/rezept.js';
 import { rezepteAnsicht } from './ansichten/rezepte.js';
@@ -73,7 +73,7 @@ function waehleAnsicht() {
   const kochen = location.hash.match(/^#\/kochen\/([a-z0-9-]+)$/);
   if (kochen) return kochenAnsicht(kochen[1]);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
-  if (treffer) return rezeptAnsicht(treffer[1], zurueckLink(herkunft, sammlungAus(herkunft) || undefined));
+  if (treffer) return rezeptAnsicht(treffer[1], herkunft);
   if (location.hash === '#/rezepte') {
     herkunft = '#/rezepte';
     return rezepteAnsicht();

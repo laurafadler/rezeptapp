@@ -46,7 +46,13 @@ export function merkmale(rezept) {
   return [dauer, art].filter(Boolean);
 }
 
-const gradText = ({ wert, einheit }) => `${zahlText(wert)}${GESCHUETZTES_LEERZEICHEN}°${einheit}`;
+/** Kurzer Titel für Timer und Kochmodus: „Rote Linsensuppe mit Kokosmilch“ → „Rote Linsensuppe“. */
+export function kurzTitel(titel) {
+  const vorn = titel.split(/,|\(|\s(?:mit|und|nach|auf|aus|vom|von|im|in|à)\s/)[0].trim();
+  return vorn.length >= 4 ? vorn : titel;
+}
+
+const gradText =({ wert, einheit }) => `${zahlText(wert)}${GESCHUETZTES_LEERZEICHEN}°${einheit}`;
 
 /** Restzeit eines Timers, z. B. „11:32“ oder „1:05:00“. Rundet auf, damit 0:00 erst beim Klingeln erscheint. */
 export function restText(millisekunden) {
