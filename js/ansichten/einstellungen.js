@@ -1,9 +1,9 @@
-// Seite „Einstellungen“: Hell/Dunkel, Farbschema und Zugangsschlüssel.
-// Darstellung und Schema gelten nur auf diesem Gerät und wirken sofort.
+// Seite „Einstellungen“: Wer bist du?, Hell/Dunkel, Farbschema und Zugangsschlüssel.
+// Person, Darstellung und Schema gelten nur auf diesem Gerät und wirken sofort.
 
 import {
-  MODI, SCHEMAS, entferneZugang, istEingerichtet, ladeDarstellung, laeuftAbgleich, letzterAbgleich,
-  richteEin, speichereDarstellung,
+  MODI, SCHEMAS, entferneZugang, istEingerichtet, ladeDarstellung, ladePerson, ladePersonen, laeuftAbgleich,
+  letzterAbgleich, richteEin, speichereDarstellung, waehlePerson,
 } from '../daten.js';
 import { wendeDarstellungAn } from '../darstellung.js';
 import { seitText } from '../logik/anzeige.js';
@@ -65,6 +65,32 @@ function schemaBereich() {
     ueberschrift('Farbschema'),
     liste,
     notiz('Gilt nur auf diesem Gerät.'),
+  ];
+}
+
+/** Wer dieses Gerät benutzt. Erscheint erst, wenn daten/personen.json geladen ist. */
+function personBereich(personen) {
+  if (personen.length === 0) return [];
+  const gewaehlt = ladePerson();
+  const knoepfe = personen.map(({ id, name }) => {
+    const knopf = element('button', { type: 'button', className: 'wahl-zeile' },
+      element('span', { className: 'wahl-name' }, name), symbol('haken'));
+    knopf.dataset.wert = id;
+    knopf.addEventListener('click', () => {
+      waehlePerson(id);
+      markiere(knoepfe, id);
+    });
+    return knopf;
+  });
+  markiere(knoepfe, gewaehlt);
+  const liste = element('div', { className: 'wahl-liste', ariaLabel: 'Wer bist du?' }, ...knoepfe);
+  liste.setAttribute('role', 'group');
+  return [
+    ueberschrift('Wer bist du?'),
+    liste,
+    notiz(personen.some((person) => person.id === gewaehlt)
+      ? 'Gilt nur auf diesem Gerät. Zum kurzen Wechseln einfach eine andere Person antippen.'
+      : 'Bitte einmal auswählen. Gilt nur auf diesem Gerät.'),
   ];
 }
 
@@ -175,18 +201,20 @@ function zugangBereich({ nachWechsel, fehler }) {
     abgleichZeile(),
     ersetzen,
     entfernenKnopf(nachWechsel),
-    notiz('Beim Entfernen wird auf GitHub nichts gelöscht. Favoriten gibt es bisher nur auf diesem Gerät, sie gehen dabei verloren.'),
+    notiz('Beim Entfernen wird auf GitHub nichts gelöscht. Rezepte, Favoriten und Einkaufslisten kommen nach dem nächsten Einrichten wieder.'),
   ];
 }
 
 /** nachWechsel: wird aufgerufen, wenn der Schlüssel gespeichert oder entfernt wurde. fehler: letzter Fehler beim Abgleich. */
 export async function einstellungenAnsicht({ nachWechsel, fehler = null }) {
+  const personen = await ladePersonen().catch(() => []);
   return {
     titel: 'Einstellungen',
     inhalt: [
       element('a', { className: 'zurueck', href: '#/' }, symbol('zurueck'), 'Start'),
       element('div', { className: 'einstellungen' },
         element('h1', {}, 'Einstellungen'),
+        ...personBereich(personen),
         ...darstellungBereich(),
         ...schemaBereich(),
         ...zugangBereich({ nachWechsel, fehler })),

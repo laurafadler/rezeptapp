@@ -5,6 +5,7 @@
 import { vergleiche } from './logik/abgleich.js';
 import { bereinigeListe, listenId, spieleNach } from './logik/einkauf.js';
 import { bereinigeFavoriten, favoritenDatei, spieleFavoritenNach } from './logik/favoriten.js';
+import { bereinigePersonen } from './logik/personen.js';
 import { pruefeRezept } from './logik/pruefung.js';
 import { ergaenzeTimer } from './logik/timer.js';
 
@@ -31,6 +32,7 @@ const TIMER = 'rezeptapp:timer';
 const KOCHEN = 'rezeptapp:kochen';
 const DARSTELLUNG = 'rezeptapp:darstellung';
 const EINKAUF_LISTE = 'rezeptapp:einkauf-liste';
+const PERSON = 'rezeptapp:person';
 
 // Frühere Versionen haben Häkchen an den Zutaten gespeichert. Die werden nicht mehr gebraucht.
 try {
@@ -48,8 +50,8 @@ const BILDTYPEN = {
 // Welche Dateien des Repositorys in welchem lokalen Speicher landen
 const BEREICHE = [
   { speicher: 'rezepte', muster: /^rezepte\/([^/]+\.json)$/ },
-  // Zutaten (mit Synonymen für die Suche) und Sammlungen, vor den großen Bildern
-  { speicher: 'daten', muster: /^daten\/((?:zutaten|sammlungen)\.json)$/ },
+  // Zutaten (mit Synonymen für die Suche), Sammlungen und Personen, vor den großen Bildern
+  { speicher: 'daten', muster: /^daten\/((?:zutaten|sammlungen|personen)\.json)$/ },
   { speicher: 'bilder', muster: /^rezepte\/bilder\/([^/]+\.(?:jpe?g|png|webp|svg))$/ },
 ];
 
@@ -123,6 +125,7 @@ export async function entferneZugang() {
   localStorage.removeItem(TIMER);
   localStorage.removeItem(KOCHEN);
   localStorage.removeItem(EINKAUF_LISTE);
+  localStorage.removeItem(PERSON);
   vergissGeladenes();
   await leereSpeicher();
 }
@@ -385,6 +388,29 @@ export function ladeZutaten() {
 /** Inhalt von daten/sammlungen.json: Regeln und von Hand gewählte Rezepte. */
 export function ladeSammlungen() {
   return istEingerichtet() ? ladeZusatz('sammlungen.json', []) : ladeJson(BEISPIEL_SAMMLUNGEN).catch(() => []);
+}
+
+/** Personen aus daten/personen.json: [{ id, name }]. Ohne Schlüssel gibt es keine. */
+export async function ladePersonen() {
+  return istEingerichtet() ? bereinigePersonen(await ladeZusatz('personen.json', [])) : [];
+}
+
+/** id der Person, die dieses Gerät benutzt, oder null. Gilt nur auf diesem Gerät. */
+export function ladePerson() {
+  try {
+    return localStorage.getItem(PERSON);
+  } catch {
+    return null;
+  }
+}
+
+export function waehlePerson(id) {
+  try {
+    localStorage.setItem(PERSON, id);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Lädt nur einmal und merkt sich das Ergebnis, bis ein Abgleich etwas ändert. */

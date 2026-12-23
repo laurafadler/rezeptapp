@@ -1,6 +1,8 @@
 // Start: „Heute“ mit drei Ideen für den Tag, die Anlass-Zeile und der Weg zu den Einstellungen.
 
-import { istEingerichtet, ladeBildAdresse, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
+import {
+  istEingerichtet, ladeBildAdresse, ladePerson, ladePersonen, ladeRezepte, ladeZutaten, laeuftAbgleich,
+} from '../daten.js';
 import { merkmale } from '../logik/anzeige.js';
 import { dreiFuerHeute, saisonSammlung } from '../logik/heute.js';
 import { hauptSymbol } from '../logik/zutaten.js';
@@ -91,7 +93,10 @@ function anlassZeile(sammlung) {
 
 export async function startAnsicht() {
   const heute = new Date();
-  const [rezepte, zutaten, sammlungen] = await Promise.all([ladeRezepte(), ladeZutaten(), ladeAlleSammlungen()]);
+  const [rezepte, zutaten, sammlungen, personen] = await Promise.all([
+    ladeRezepte(), ladeZutaten(), ladeAlleSammlungen(), ladePersonen().catch(() => [])]);
+  const person = ladePerson();
+  const ohnePerson = personen.length > 0 && !personen.some(({ id }) => id === person);
   const ideen = dreiFuerHeute(rezepte, heute);
 
   let inhalt;
@@ -114,6 +119,10 @@ export async function startAnsicht() {
         ? null
         : element('p', { className: 'hinweis-zeile' }, 'Das sind erfundene Beispiele. Deine eigenen Rezepte erscheinen, sobald du ',
           element('a', { href: '#/einstellungen' }, 'den Zugangsschlüssel eingibst'), '.'),
+      ohnePerson
+        ? element('p', { className: 'hinweis-zeile' }, 'Wer bist du? ',
+          element('a', { href: '#/einstellungen' }, 'Einmal in den Einstellungen auswählen'), '.')
+        : null,
       ...inhalt,
     ].filter(Boolean),
   };
