@@ -1,6 +1,8 @@
 // Einkaufslisten: Handgriffe nachspielen, Zutaten übernehmen, gleiche Einträge zusammenzählen.
 // Eine Liste ist eine Datei einkauf/<id>.json im privaten Repository:
-//   { id, name, angelegt, eintraege: [{ id, name, zutat, menge, einheit, rezept, erledigt }] }
+//   { id, name, angelegt, personen, eintraege: [{ id, name, zutat, menge, einheit, rezept, erledigt }] }
+// personen: wer die Liste sieht, z. B. ["anna", "ben"]. Fehlt das Feld (Listen von vor dem Teilen),
+// gehört die Liste der ersten Person aus daten/personen.json. Das regelt nur die Anzeige, es schützt nichts.
 // Jede Änderung ist ein Handgriff, z. B. { art: 'abhaken', ids: ['k3f9x2'], wert: true }.
 // Beim Speichern holt das Gerät die neueste Fassung und spielt seine Handgriffe darauf nach.
 // Deshalb darf ein Handgriff doppelt ankommen, ohne dass etwas doppelt passiert.
@@ -26,6 +28,11 @@ export function listenId(name, vorhandene) {
 }
 
 const istText = (wert) => typeof wert === 'string' && wert.trim() !== '';
+const istPerson = (id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id);
+const personenListe = (wert) => [...new Set(Array.isArray(wert) ? wert.filter(istPerson) : [])].sort();
+
+/** Wer die Liste sieht. erste: id der ersten Person aus daten/personen.json, für Listen ohne Feld personen. */
+export const personenDerListe = (liste, erste) => (liste.personen.length > 0 ? liste.personen : [erste].filter(Boolean));
 const zahlOderNull = (wert) => (Number.isFinite(wert) && wert > 0 ? wert : null);
 
 /** Liest eine Liste aus GitHub und wirft weg, was nicht passt. null, wenn es keine Liste ist. */
@@ -41,6 +48,7 @@ export function bereinigeListe(inhalt, id) {
     id,
     name: istText(inhalt.name) ? inhalt.name.trim() : id,
     angelegt: istText(inhalt.angelegt) ? inhalt.angelegt : '',
+    personen: personenListe(inhalt.personen),
     eintraege,
   };
 }
@@ -60,21 +68,30 @@ function bereinigeEintrag({ id, name, zutat, menge, einheit, rezept, erledigt })
 /**
  * Wendet einen Handgriff auf eine Liste an und gibt die neue Liste zurück (die alte bleibt unverändert).
  * liste ist null, wenn es sie (noch) nicht gibt. Dann wirkt nur „anlegen“.
- *   anlegen     { name, angelegt }   neue Liste, gibt es sie schon, bleibt sie, wie sie ist
+ *   anlegen     { name, angelegt, personen }   neue Liste, gibt es sie schon, bleibt sie, wie sie ist
  *   umbenennen  { name }
+ *   teilen      { person, wert, erste }       wert true = Person sieht die Liste, false = nicht mehr;
+ *                                             erste: wem die Liste gehört, solange sie kein Feld personen hat
  *   hinzufuegen { eintraege }        schon vorhandene ids werden übersprungen
  *   abhaken     { ids, wert }        wert true = erledigt, false = zurückholen
  *   entfernen   { ids }
  */
 export function wendeAn(liste, handgriff) {
   if (handgriff.art === 'anlegen') {
-    return liste ?? { id: handgriff.liste, name: handgriff.name, angelegt: handgriff.angelegt ?? '', eintraege: [] };
+    return liste ?? {
+      id: handgriff.liste, name: handgriff.name, angelegt: handgriff.angelegt ?? '', personen: personenListe(handgriff.personen), eintraege: [],
+    };
   }
   if (liste === null) return null;
   const ids = new Set(handgriff.ids ?? []);
   switch (handgriff.art) {
     case 'umbenennen':
       return istText(handgriff.name) ? { ...liste, name: handgriff.name.trim() } : liste;
+    case 'teilen': {
+      if (!istPerson(handgriff.person)) return liste;
+      const andere = personenDerListe(liste, handgriff.erste).filter((id) => id !== handgriff.person);
+      return { ...liste, personen: personenListe(handgriff.wert ? [...andere, handgriff.person] : andere) };
+    }
     case 'hinzufuegen': {
       const vorhanden = new Set(liste.eintraege.map(({ id }) => id));
       const neu = handgriff.eintraege.filter(({ id }) => !vorhanden.has(id)).map(bereinigeEintrag);

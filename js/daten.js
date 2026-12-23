@@ -3,7 +3,9 @@
 // Mit Zugangsschlüssel: privates GitHub-Repository, lokal gespeichert in IndexedDB.
 
 import { vergleiche } from './logik/abgleich.js';
-import { bereinigeListe, listenId, spieleNach } from './logik/einkauf.js';
+import {
+  bereinigeListe, listenId, personenDerListe, spieleNach,
+} from './logik/einkauf.js';
 import {
   bereinigePersonDatei, bereinigePersonen, lieblingeName, spielePersonNach,
 } from './logik/personen.js';
@@ -676,6 +678,8 @@ export function speichereKochstand(stand) {
 // Gezeigt wird immer liste mit den Handgriffen nachgespielt. Beim Speichern ebenso: Hat jemand
 // anderes inzwischen gespeichert, holt das Gerät die neueste Fassung und spielt noch einmal nach.
 // Ohne Zugangsschlüssel bleiben die Listen nur auf diesem Gerät.
+// Jede Person sieht nur ihre Listen und die mit ihr geteilten (Feld personen, siehe logik/einkauf.js).
+// Mit Schlüssel, aber ohne gewählte Person gibt es keine Listen.
 
 let einkaufEtag = null;
 let einkaufFehler = null;
@@ -707,12 +711,28 @@ function aendereListenEintrag(id, aendere) {
   });
 }
 
-/** Alle Listen mit den eigenen Änderungen, in der Reihenfolge, in der sie angelegt wurden. */
+/** Ob es Einkaufslisten gibt: ohne Schlüssel immer (nur auf diesem Gerät), mit Schlüssel nur mit gewählter Person. */
+export const gibtEinkaufslisten = () => wessen() !== null;
+
+/** id der ersten Person aus daten/personen.json. Ihr gehören Listen ohne Feld personen. */
+async function erstePerson() {
+  return istEingerichtet() ? ((await ladePersonen().catch(() => []))[0]?.id ?? null) : null;
+}
+
+/**
+ * Listen der gewählten Person mit den eigenen Änderungen, in der Reihenfolge, in der sie angelegt wurden.
+ * personen ist immer ausgefüllt (auch bei Listen ohne das Feld), ohne Schlüssel leer.
+ */
 export async function ladeEinkaufslisten() {
+  const person = wessen();
+  if (person === null) return [];
+  const erste = await erstePerson();
   return (await alleListenEintraege().catch(() => []))
     .filter(({ loeschen }) => !loeschen)
     .map(({ liste, handgriffe }) => spieleNach(liste, handgriffe))
     .filter(Boolean)
+    .map((liste) => ({ ...liste, personen: personenDerListe(liste, erste) }))
+    .filter((liste) => person === VORSCHAU || liste.personen.includes(person))
     .sort((a, b) => a.angelegt.localeCompare(b.angelegt) || a.name.localeCompare(b.name, 'de'));
 }
 
@@ -753,9 +773,16 @@ export async function aendereEinkauf(listeId, handgriff) {
 export async function legeListeAn(name) {
   const vorhanden = (await alleListenEintraege().catch(() => [])).map(({ id }) => id);
   const id = listenId(name, vorhanden);
-  await aendereEinkauf(id, { art: 'anlegen', name: name.trim(), angelegt: new Date().toISOString() });
+  const person = wessen();
+  const personen = person && person !== VORSCHAU ? [person] : [];
+  await aendereEinkauf(id, { art: 'anlegen', name: name.trim(), angelegt: new Date().toISOString(), personen });
   merkeGewaehlteListe(id);
   return id;
+}
+
+/** Teilt eine Liste mit einer Person (wert true) oder nimmt sie wieder heraus, auch sich selbst („Liste verlassen“). */
+export async function teileListe(id, person, wert) {
+  await aendereEinkauf(id, { art: 'teilen', person, wert, erste: await erstePerson() });
 }
 
 export async function loescheListe(id) {

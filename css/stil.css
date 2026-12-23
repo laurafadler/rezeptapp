@@ -848,6 +848,8 @@ main > .rund { margin-bottom: var(--abstand-4); }
 .auswahl-zeile input { width: 22px; height: 22px; margin: 0; accent-color: var(--farbe-akzent); }
 .auswahl-zeile .symbol { font-size: 20px; }
 .auswahl-zeile .symbol.buchstabe { width: 24px; height: 24px; font-size: 12px; }
+.teilen-zeile { grid-template-columns: 24px 1fr; }
+.eintrag-zeile[hidden] { display: none; }
 
 /* Kurzer Hinweis unten, z. B. „6 Zutaten auf Zuhause · Rückgängig“ */
 .kurz-hinweis {

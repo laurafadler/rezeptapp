@@ -1,10 +1,10 @@
-// Einkauf: mehrere Listen, Einträge nach Abteilung, abhaken und zurückholen.
+// Einkauf: mehrere Listen, Einträge nach Abteilung, abhaken und zurückholen, „Teilen mit …“.
 // Dazu das Blatt „Auf die Einkaufsliste“ für die Rezeptseite.
 // Jede Änderung ist ein Handgriff (siehe logik/einkauf.js), daten.js speichert und gleicht ab.
 
 import {
-  aendereEinkauf, beobachteEinkauf, gleicheEinkaufAb, ladeEinkaufStand, ladeEinkaufslisten, ladeGewaehlteListe,
-  ladeRezepte, ladeUmrechnung, ladeZutaten, legeListeAn, loescheListe, merkeGewaehlteListe,
+  aendereEinkauf, beobachteEinkauf, gibtEinkaufslisten, gleicheEinkaufAb, ladeEinkaufStand, ladeEinkaufslisten, ladeGewaehlteListe,
+  ladePerson, ladePersonen, ladeRezepte, ladeUmrechnung, ladeZutaten, legeListeAn, loescheListe, merkeGewaehlteListe, teileListe,
 } from '../daten.js';
 import { kurzTitel, mengeText } from '../logik/anzeige.js';
 import {
@@ -52,6 +52,32 @@ export function zeigeKurzHinweis(text, { knopf = null, aktion = null } = {}) {
 }
 
 // ---------- Seite „Einkauf“ ----------
+
+const ohnePersonHinweis = () => element('p', { className: 'hinweis-zeile' }, 'Wer bist du? ',
+  element('a', { href: '#/einstellungen' }, 'Einmal in den Einstellungen auswählen'), ', dann erscheinen deine Einkaufslisten.');
+
+/** Die anderen Personen, die die Liste sehen, als Namen in der Reihenfolge von daten/personen.json. */
+function andereNamen(liste, personen) {
+  const ich = ladePerson();
+  return personen.filter(({ id }) => id !== ich && liste.personen.includes(id)).map(({ name }) => name);
+}
+
+const aufzaehlung = (namen) => (namen.length < 2 ? namen.join('') : `${namen.slice(0, -1).join(', ')} und ${namen.at(-1)}`);
+
+/** Blatt „Teilen mit …“: alle Personen außer mir, das Häkchen wirkt sofort. */
+function teilenBlatt(liste, personen) {
+  const ich = ladePerson();
+  const { inhalt } = oeffneBlatt({ titel: 'Teilen mit …' });
+  const zeilen = personen.filter(({ id }) => id !== ich).map(({ id, name }) => {
+    const kasten = element('input', { type: 'checkbox', checked: liste.personen.includes(id), id: `teilen-${id}` });
+    kasten.addEventListener('change', () => teileListe(liste.id, id, kasten.checked));
+    return element('li', {}, element('label', { className: 'auswahl-zeile teilen-zeile', htmlFor: `teilen-${id}` },
+      kasten, element('span', {}, name)));
+  });
+  inhalt.append(
+    element('p', { className: 'notiz' }, `Wer hier angehakt ist, sieht „${liste.name}“ auf den eigenen Geräten und kann abhaken und eintragen.`),
+    element('ul', { className: 'auswahl-liste' }, ...zeilen));
+}
 
 function zeile(eintrag, listeId) {
   const knopf = element('button', { type: 'button', className: `einkauf-zeile${eintrag.erledigt ? ' erledigt' : ''}`, ariaPressed: String(eintrag.erledigt) },
@@ -106,7 +132,7 @@ function namensBlatt({ titel, knopf, wert = '', speichere }) {
   feld.focus();
 }
 
-function mehrBlatt(liste, ansicht) {
+function mehrBlatt(liste, ansicht, personen) {
   const { inhalt, schliesse } = oeffneBlatt({ titel: liste.name });
   const punkt = (text, aktion, klasse = '') => {
     const knopf = element('button', { type: 'button', className: `einstellungen-zeile ${klasse}` }, text);
@@ -118,7 +144,11 @@ function mehrBlatt(liste, ansicht) {
   };
   const alle = liste.eintraege.map(({ id }) => id);
   const erledigt = liste.eintraege.filter((eintrag) => eintrag.erledigt).map(({ id }) => id);
+  const ich = ladePerson();
+  const andere = andereNamen(liste, personen);
+  const kannTeilen = personen.some(({ id }) => id === ich) && personen.length > 1;
   inhalt.append(...[
+    kannTeilen ? punkt('Teilen mit …', () => teilenBlatt(liste, personen)) : null,
     punkt('Umbenennen', () => namensBlatt({
       titel: 'Liste umbenennen', knopf: 'Speichern', wert: liste.name, speichere: (name) => aendereEinkauf(liste.id, { art: 'umbenennen', name }),
     })),
@@ -126,7 +156,10 @@ function mehrBlatt(liste, ansicht) {
     alle.length > 0 ? punkt('Liste leeren', async () => {
       if (confirm(`Alle ${alle.length} Einträge aus „${liste.name}“ entfernen?`)) await aendereEinkauf(liste.id, { art: 'entfernen', ids: alle });
     }) : null,
-    punkt('Liste löschen', async () => {
+    // Eine geteilte Liste löscht niemand für die anderen: verlassen, erst die Letzte löscht sie
+    andere.length > 0 ? punkt('Liste verlassen', async () => {
+      if (confirm(`Die Liste „${liste.name}“ verlassen? Bei ${aufzaehlung(andere)} bleibt sie.`)) await teileListe(liste.id, ich, false);
+    }, 'gefahr') : punkt('Liste löschen', async () => {
       if (!confirm(`Die Liste „${liste.name}“ löschen? Sie verschwindet auf allen Geräten.`)) return;
       await loescheListe(liste.id);
       ansicht.querySelector('#einkauf-eintrag')?.focus();
@@ -163,7 +196,8 @@ function listenBereich(liste, geordnet) {
 let zeichneNeu = () => {};
 
 export async function einkaufAnsicht() {
-  const [zutaten, umrechnung, rezepte] = await Promise.all([ladeZutaten(), ladeUmrechnung(), ladeRezepte().catch(() => [])]);
+  const [zutaten, umrechnung, rezepte, personen] = await Promise.all([
+    ladeZutaten(), ladeUmrechnung(), ladeRezepte().catch(() => []), ladePersonen().catch(() => [])]);
   const titel = new Map(rezepte.map(({ id, titel: name }) => [id, name]));
   let gewaehlt = null;
 
@@ -193,13 +227,23 @@ export async function einkaufAnsicht() {
     const diese = ++zeichnung;
     const [listen, stand] = await Promise.all([ladeEinkaufslisten(), ladeEinkaufStand()]);
     if (diese !== zeichnung) return;
+    form.hidden = !gibtEinkaufslisten();
+    if (form.hidden) {
+      mehr.hidden = true;
+      oben.replaceChildren(ohnePersonHinweis());
+      unten.replaceChildren();
+      return;
+    }
     gewaehlt = gewaehlteAus(listen);
+    const geteilt = gewaehlt ? andereNamen(gewaehlt, personen) : [];
     const offen = new Map(listen.map((liste) => [liste.id, ordneListe(liste, { zutaten, einheiten: umrechnung.einheiten, titel }).anzahlOffen]));
     mehr.hidden = gewaehlt === null;
-    oben.replaceChildren(listenPillen(listen, gewaehlt, offen), standZeile(stand) ?? '');
+    oben.replaceChildren(listenPillen(listen, gewaehlt, offen),
+      geteilt.length > 0 ? element('p', { className: 'notiz geteilt' }, `Geteilt mit ${aufzaehlung(geteilt)}`) : '',
+      standZeile(stand) ?? '');
     unten.replaceChildren(listenBereich(gewaehlt, gewaehlt && ordneListe(gewaehlt, { zutaten, einheiten: umrechnung.einheiten, titel })));
   };
-  mehr.addEventListener('click', () => gewaehlt && mehrBlatt(gewaehlt, ansicht));
+  mehr.addEventListener('click', () => gewaehlt && mehrBlatt(gewaehlt, ansicht, personen));
 
   // Solange die Seite offen ist: bei Änderungen neu zeichnen und regelmäßig abgleichen
   const melde = () => {
@@ -224,6 +268,13 @@ export async function einkaufAnsicht() {
 
 /** faktor und anzahl: die gerade gewählten Portionen (anzahl ist null, wenn das Rezept keine nennt). */
 export async function aufDieListe(rezept, { faktor, anzahl }) {
+  if (!gibtEinkaufslisten()) {
+    zeigeKurzHinweis('Wer bist du? Erst in den Einstellungen auswählen.', {
+      knopf: 'Einstellungen',
+      aktion: () => { window.location.hash = '#/einstellungen'; },
+    });
+    return;
+  }
   const [zutaten, umrechnung, listen] = await Promise.all([ladeZutaten(), ladeUmrechnung(), ladeEinkaufslisten()]);
   let liste = gewaehlteAus(listen);
   const abgewaehlt = new Set(vorabAbgewaehlt(rezept, zutaten));
