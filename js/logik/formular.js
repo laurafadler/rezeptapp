@@ -7,7 +7,7 @@
 // Bleibt eine Zeile unverändert, wird die Vorlage unverändert übernommen, samt „original“ und „geschaetzt“.
 
 import { pruefeRezept, istSichererLink } from './pruefung.js';
-import { dauerInMinuten, leseRezepttext, markiereTemperaturen, minutenAusText, neueRezeptId } from './rezepttext.js';
+import { dauerInMinuten, leseRezepttext, markiereMengen, markiereTemperaturen, minutenAusText, neueRezeptId } from './rezepttext.js';
 import { findeZutat, leseZahl, leseZutatenzeile } from './zutatentext.js';
 
 export const TAG_ARTEN = [
@@ -57,9 +57,11 @@ export function zutatZeilenText({ menge, mengeBis, einheit, name }, einheiten) {
   return teile.join(' ');
 }
 
-/** Ein Schritt als Text im Formular: Temperaturen stehen wieder so da wie in der Quelle. */
-export function schrittEingabeText({ text, temperaturen }) {
-  return text.replace(/\{t(\d+)\}/g, (platzhalter, nummer) => temperaturen[nummer - 1]?.original ?? platzhalter);
+/** Ein Schritt als Text im Formular: Temperaturen und Mengen stehen wieder so da wie in der Quelle. */
+export function schrittEingabeText({ text, temperaturen, mengen = [] }) {
+  return text
+    .replace(/\{t(\d+)\}/g, (platzhalter, nummer) => temperaturen[nummer - 1]?.original ?? platzhalter)
+    .replace(/\{m(\d+)\}/g, (platzhalter, nummer) => mengen[nummer - 1]?.original ?? platzhalter);
 }
 
 /** „Teig:“ beginnt eine Gruppe. Zeilen mit Menge („2 Eier:“) zählen nicht dazu. */
@@ -169,29 +171,36 @@ export function leseZutaten(zeilen, { einheiten, zutaten }) {
   return { zutaten: ergebnis, unbekannt };
 }
 
-/** Was die App in einem Schritt erkennt: { temperaturen: [Text], minuten }. */
-export function erkenneSchritt(zeile) {
-  const schritt = leseSchritt(zeile);
+/** Was die App in einem Schritt erkennt: { temperaturen: [Text], mengen: [Text], minuten }. */
+export function erkenneSchritt(zeile, einheiten) {
+  const schritt = leseSchritt(zeile, einheiten);
   if (!schritt) return null;
-  return { temperaturen: schritt.temperaturen.map(({ original }) => original), minuten: schritt.minuten };
+  const originale = (liste = []) => liste.map(({ original }) => original);
+  return { temperaturen: originale(schritt.temperaturen), mengen: originale(schritt.mengen), minuten: schritt.minuten };
 }
 
-function leseSchritt({ text, vorlage }) {
+function leseSchritt({ text, vorlage }, einheiten) {
   const eingabe = text.trim();
   if (eingabe === '') return null;
   if (vorlage && eingabe === schrittEingabeText(vorlage)) return vorlage;
-  const { text: markiert, temperaturen } = markiereTemperaturen(eingabe);
+  const { text: ohneTemperaturen, temperaturen } = markiereTemperaturen(eingabe);
+  const { text: markiert, mengen } = markiereMengen(ohneTemperaturen, einheiten);
   // Die Art (Ofen, Kern) einer Temperatur, die schon da war, bleibt
   for (const temperatur of temperaturen) {
     const alt = vorlage?.temperaturen.find(({ original }) => original === temperatur.original);
     if (alt) temperatur.art = alt.art;
   }
+  // ebenso „pro Stück“ an einer Menge
+  for (const menge of mengen) {
+    if (vorlage?.mengen?.some(({ original, fest }) => fest && original === menge.original)) menge.fest = true;
+  }
   let minuten = minutenAusText(eingabe);
   if (minuten === null && vorlage?.minuten && eingabe.includes(String(vorlage.minuten))) minuten = vorlage.minuten;
-  return { text: markiert, minuten, temperaturen };
+  // Mengen im Text rechnet der Portionsrechner mit (Liste nur, wenn es welche gibt)
+  return { text: markiert, minuten, temperaturen, ...(mengen.length ? { mengen } : {}) };
 }
 
-export const leseSchritte = (zeilen) => zeilen.map(leseSchritt).filter(Boolean);
+export const leseSchritte = (zeilen, einheiten) => zeilen.map((zeile) => leseSchritt(zeile, einheiten)).filter(Boolean);
 
 const HINWEIS_NEUE_ZUTAT = 'Neue Zutat „';
 const hinweisNeueZutat = (name) => `${HINWEIS_NEUE_ZUTAT}${name}“: wird beim nächsten Import am Laptop eingeordnet.`;
@@ -245,7 +254,7 @@ export function rezeptAusFormular(stand, { alt = null, einheiten, zutaten, heute
 
   const { zutaten: zutatenListe, unbekannt } = leseZutaten(stand.zutaten, { einheiten, zutaten });
   if (zutatenListe.length === 0) fehler.push('Bitte mindestens eine Zutat eingeben.');
-  const schritte = leseSchritte(stand.schritte);
+  const schritte = leseSchritte(stand.schritte, einheiten);
   if (schritte.length === 0) fehler.push('Bitte mindestens einen Schritt eingeben.');
 
   const url = stand.quelleUrl.trim();

@@ -1,6 +1,6 @@
 // Macht aus Rezeptdaten lesbare Texte. Gerechnet wird in umrechnung.js.
 
-import { rechneTemperatur } from './umrechnung.js';
+import { rechneTemperatur, rechneZutat } from './umrechnung.js';
 
 const GESCHUETZTES_LEERZEICHEN = '\u00a0';
 
@@ -63,9 +63,27 @@ export function restText(millisekunden) {
   return `${stunden > 0 ? `${stunden}:${zwei(minuten)}` : minuten}:${zwei(sekunden % 60)}`;
 }
 
-/** Setzt die Temperaturen an die Stelle von {t1}, {t2} …, °F umgerechnet mit dem Original in Klammern. */
-export function schrittText({ text, temperaturen }) {
-  return text.replace(/\{t(\d+)\}/g, (platzhalter, nummer) => {
+/** Text einer Menge im Schritt, hochgerechnet wie in der Zutatenliste. Umgerechnete mit dem Original in Klammern. */
+function schrittMenge(menge, faktor, umrechnung, davor) {
+  if (!umrechnung) return menge.original;
+  // „90 g Teig pro Brötchen“ bleibt bei mehr Portionen gleich, wird aber umgerechnet
+  const ergebnis = rechneZutat(menge, menge.fest ? 1 : faktor, umrechnung);
+  const text = mengeText(ergebnis, umrechnung.einheiten);
+  // „Ca. 60 ml Nudelwasser“: kein zweites „ca.“
+  const mitCa = ergebnis.ungefaehr && !/\bca\.\s*$/i.test(davor) ? `ca. ${text}` : text;
+  return ergebnis.umgerechnet ? `${mitCa} (${menge.original})` : mitCa;
+}
+
+/**
+ * Setzt Mengen und Temperaturen in den Text eines Schritts ein.
+ * {m1}, {m2} … werden für faktor-mal so viele Portionen gerechnet (ohne umrechnung: Wortlaut der Quelle),
+ * {t1}, {t2} … mit °F umgerechnet und dem Original in Klammern.
+ */
+export function schrittText({ text, temperaturen, mengen = [] }, { faktor = 1, umrechnung = null } = {}) {
+  return text.replace(/\{m(\d+)\}/g, (platzhalter, nummer, stelle, ganz) => {
+    const menge = mengen[nummer - 1];
+    return menge ? schrittMenge(menge, faktor, umrechnung, ganz.slice(0, stelle)) : platzhalter;
+  }).replace(/\{t(\d+)\}/g, (platzhalter, nummer) => {
     const temperatur = temperaturen[nummer - 1];
     if (!temperatur) return platzhalter;
     const celsius = rechneTemperatur(temperatur);

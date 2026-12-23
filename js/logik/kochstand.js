@@ -36,7 +36,7 @@ const HILFSVERBEN = new Set(['lassen', 'werden', 'sollen', 'können', 'müssen',
  * Gibt '' zurück, wenn sich keins findet.
  */
 export function stichwort(text) {
-  const satzteil = text.replace(/\{t\d+\}/g, '').split(/[.,;:!?(]/)[0];
+  const satzteil = text.replace(/\{[tm]\d+\}/g, '').split(/[.,;:!?(]/)[0];
   const woerter = satzteil.match(/[\p{L}-]+/gu) ?? [];
   const verben = woerter.filter((wort) => wort.length >= 5 && wort[0] === wort[0].toLocaleLowerCase('de-DE')
     && /(?:en|ern|eln)$/.test(wort) && !HILFSVERBEN.has(wort));

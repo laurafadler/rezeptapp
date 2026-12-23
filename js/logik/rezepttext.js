@@ -1,7 +1,7 @@
 // Liest Rezepte aus Text: Temperaturen und Zeiten in Schritten, Dauerangaben und das Textformat,
 // das der Claude-Chat für „Rezept einfügen“ liefert. Genutzt von der App und vom Import am Laptop.
 
-import { leseZahl } from './zutatentext.js';
+import { findeEinheit, leseZahl, ZAHL } from './zutatentext.js';
 
 /** Dateiname aus dem Titel, z. B. „Blätterteig Pizza - Schnecken“ → „blaetterteig-pizza-schnecken“. */
 export function alsId(titel) {
@@ -32,6 +32,35 @@ export function markiereTemperaturen(schritt) {
       return `{t${temperaturen.length}}`;
     });
   return { text: ergebnis, temperaturen };
+}
+
+// Eine Zahl, die nicht Teil eines Worts, einer anderen Zahl oder eines Platzhalters wie {t1} ist
+const MENGE_IM_TEXT = new RegExp(String.raw`(?<![\p{L}\p{N}{.,/])(${ZAHL})(?:\s*(?:-|–|bis)\s*(${ZAHL}))?\s*`, 'gu');
+// „in 4 Stücke schneiden“ ist keine Menge
+const NICHT_IN_SCHRITTEN = new Set(['stueck']);
+
+/**
+ * Ersetzt Mengen mit Einheit („2 EL“, „60 ml“, „1–2 Prisen“) durch {m1}, {m2} …, damit der Portionsrechner
+ * sie mitrechnet. Zahlen ohne Einheit („2 Eier“, „1 cm“) bleiben stehen.
+ */
+export function markiereMengen(schritt, einheiten) {
+  const mengen = [];
+  let ergebnis = '';
+  let bisher = 0;
+  for (const treffer of schritt.matchAll(MENGE_IM_TEXT)) {
+    const nachZahl = treffer.index + treffer[0].length;
+    const einheit = findeEinheit(schritt.slice(nachZahl), einheiten);
+    if (!einheit || NICHT_IN_SCHRITTEN.has(einheit.schluessel)) continue;
+    const ende = nachZahl + einheit.laenge;
+    const menge = leseZahl(treffer[1]);
+    const bis = treffer[2] ? leseZahl(treffer[2]) : null;
+    mengen.push({
+      original: schritt.slice(treffer.index, ende), menge, mengeBis: bis !== null && bis > menge ? bis : null, einheit: einheit.schluessel,
+    });
+    ergebnis += `${schritt.slice(bisher, treffer.index)}{m${mengen.length}}`;
+    bisher = ende;
+  }
+  return { text: ergebnis + schritt.slice(bisher), mengen };
 }
 
 const ZEITZAHL = String.raw`(\d+(?:[.,]\d+)?|½)`;
@@ -108,7 +137,7 @@ Regeln:
 - Übersetze alles ins Deutsche. Mengen und Einheiten der Zutaten bleiben aber genau wie in der Quelle (z. B. „1 1/2 cups“, „2 tbsp“, „1 stick“). Nicht umrechnen, die App rechnet selbst.
 - Achte auf falsche Freunde: baking soda = Natron, baking powder = Backpulver, cornstarch = Speisestärke, heavy cream = Schlagsahne, cilantro = Koriandergrün.
 - Eine Zutat pro Zeile, die Menge zuerst. Spannen als „2-3 Zehen Knoblauch“. Eine Gruppe beginnt mit einer Zeile, die mit Doppelpunkt endet.
-- Schritte knapp in eigenen Worten, in der Reihenfolge, in der man kocht. Temperaturen mit Zahl und Einheit (180 °C oder 350 °F), Kerntemperaturen als „Kerntemperatur 74 °C“, Zeiten mit „Minuten“ oder „Stunden“. Mengen nur in der Zutatenliste, in den Schritten z. B. „die Hälfte der Butter“.
+- Schritte knapp in eigenen Worten, in der Reihenfolge, in der man kocht. Temperaturen mit Zahl und Einheit (180 °C oder 350 °F), Kerntemperaturen als „Kerntemperatur 74 °C“, Zeiten mit „Minuten“ oder „Stunden“. Jede Menge gehört in die Zutatenliste. Braucht ein Schritt nur einen Teil, nenne ihn mit Zahl und Einheit (z. B. „2 EL Milch“), die App rechnet ihn mit.
 - Erfinde nichts. Fehlt eine Angabe, lass die Zeile weg und schreib unter „Unklar“, was fehlt oder unsicher ist. Bei Fleisch, Geflügel, Fisch und Eiern Sicherheitshinweise vollständig angeben.
 - Gericht ist eins oder mehrere von: Hauptgericht, Vorspeise, Beilage, Salat, Suppe, Snack, Dip, Dessert, Kuchen, Frühstück, Brot, Getränk. Mehrere mit Komma trennen, ebenso bei Anlass, Ernährung und Küche.
 - Tipps aus der Quelle kommen unter „Notizen“.`;

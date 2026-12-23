@@ -3,7 +3,7 @@
 
 const BRUECHE = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 1 / 8, '⅕': 1 / 5 };
 const BRUCHZEICHEN = Object.keys(BRUECHE).join('');
-const ZAHL = String.raw`(?:\d+\s*[${BRUCHZEICHEN}]|\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?|[${BRUCHZEICHEN}])`;
+export const ZAHL = String.raw`(?:\d+\s*[${BRUCHZEICHEN}]|\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?|[${BRUCHZEICHEN}])`;
 const ANFANG = new RegExp(String.raw`^\s*(${ZAHL})(?:\s*(?:-|–|bis|to)\s*(${ZAHL}))?\s*(.*)$`, 'is');
 
 /** „1 1/2“ → 1.5, „1,5“ → 1.5, „½“ → 0.5, „2½“ → 2.5 */
@@ -20,7 +20,7 @@ const normal = (text) => text.toLowerCase()
   .replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss');
 
 /** Findet die Einheit am Anfang des Texts. Längste passende Schreibweise gewinnt („fl oz“ vor „oz“). */
-function findeEinheit(text, einheiten) {
+export function findeEinheit(text, einheiten) {
   let bester = null;
   for (const [schluessel, { schreibweisen = [] }] of Object.entries(einheiten)) {
     for (const schreibweise of schreibweisen) {
@@ -70,6 +70,10 @@ export function leseZutatenzeile(text, einheiten) {
  * Sucht den passenden Eintrag aus daten/zutaten.json. Gibt den Schlüssel zurück oder null.
  * Vergleicht ganze Wörter und Wortanfänge/-enden („Cheddarkäse“ → cheddar, „Weizenmehl“ → weizenmehl).
  */
+// „Apfelessig“ endet auf „essig“, „flüssig“ auch, ist aber kein zusammengesetztes Wort:
+// Davor müssen mindestens vier Buchstaben stehen.
+const istWortende = (wort, kandidat) => wort.endsWith(kandidat) && wort.length - kandidat.length >= 4;
+
 export function findeZutat(name, zutaten) {
   const text = normal(name);
   const woerter = text.split(/[^a-z]+/).filter(Boolean);
@@ -80,7 +84,7 @@ export function findeZutat(name, zutaten) {
       const passt = kandidat.includes(' ')
         ? text.includes(kandidat)
         : woerter.some((wort) => wort === kandidat
-          || (kandidat.length >= 4 && (wort.startsWith(kandidat) || wort.endsWith(kandidat))));
+          || (kandidat.length >= 4 && (wort.startsWith(kandidat) || istWortende(wort, kandidat))));
       if (passt) treffer.set(schluessel, Math.max(kandidat.length, treffer.get(schluessel) ?? 0));
     }
   }

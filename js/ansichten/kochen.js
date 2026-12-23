@@ -198,7 +198,7 @@ export async function kochmodusAnsicht(id) {
 
   const zeichne = () => {
     const schritt = schritte[nummer];
-    const inhalt = schrittText(schritt);
+    const inhalt = schrittText(schritt, { faktor, umrechnung });
     fortschritt.replaceChildren(segmente(schritte.length, nummer));
     zaehler.textContent = `Schritt ${nummer + 1} von ${schritte.length}`;
     text.replaceChildren(inhalt, geschaetztSchild(schritt) ?? '');

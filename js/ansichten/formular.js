@@ -288,10 +288,11 @@ async function formular({ alt, version: bekannteVersion }) {
       platzhalter: 'z. B. Im Ofen bei 180 °C 20 Minuten backen.',
       beiAenderung: merke,
       hinweis: (zeile) => {
-        const erkannt = erkenneSchritt(zeile);
+        const erkannt = erkenneSchritt(zeile, einheiten);
         if (!erkannt) return null;
         const teile = [
           ...erkannt.temperaturen.map((temperatur) => `🌡 ${temperatur}`),
+          erkannt.mengen.length === 0 ? null : `⚖ rechnet mit: ${erkannt.mengen.join(', ')}`,
           erkannt.minuten === null ? null : `⏱ Timer ${zeitText(erkannt.minuten)}`,
         ].filter(Boolean);
         return teile.length === 0 ? null : element('span', {}, teile.join(' · '));

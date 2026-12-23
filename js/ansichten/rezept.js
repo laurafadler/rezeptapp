@@ -90,12 +90,14 @@ export function zutatenListe(rezept, faktor, umrechnung, zutaten) {
     ].filter(Boolean)));
 }
 
-function zutatenBereich(rezept, umrechnung, zutaten) {
+/** beiAenderung(faktor) zeichnet, was sonst noch von den Portionen abhängt (die Mengen in den Schritten). */
+function zutatenBereich(rezept, umrechnung, zutaten, beiAenderung) {
   const liste = element('div', {});
   const fussnote = element('p', { className: 'fussnote' }, '„ca.“ heißt umgerechnet. Antippen zeigt die Angabe der Quelle.');
   const zeichne = (faktor) => {
     liste.replaceChildren(zutatenListe(rezept, faktor, umrechnung, zutaten));
     fussnote.hidden = !liste.querySelector('button.menge');
+    beiAenderung(faktor);
   };
   // Ohne Portionsangabe gibt es nichts hochzurechnen, umgerechnet wird trotzdem.
   const rechner = rezept.portionen.menge === null ? null : portionsRechner(rezept, zeichne);
@@ -124,14 +126,15 @@ export function timerKnopf(rezept, nummer) {
   return knopf;
 }
 
-function schritteBereich(rezept) {
-  return element('section', { className: 'schritte' },
-    element('h2', {}, 'Zubereitung'),
-    element('ol', {}, ...rezept.schritte.map((schritt, nummer) => element('li', {},
-      element('span', { className: 'schritt-nummer', ariaHidden: 'true' }, String(nummer + 1)),
-      element('div', {},
-        element('p', {}, schrittText(schritt), geschaetztSchild(schritt)),
-        schritt.minuten === null ? null : timerKnopf(rezept, nummer))))));
+/** Die Schritte mit Mengen für die gewählten Portionen. zeichne(faktor) rechnet sie neu. */
+function schritteBereich(rezept, umrechnung) {
+  const liste = element('ol', {});
+  const zeichne = (faktor) => liste.replaceChildren(...rezept.schritte.map((schritt, nummer) => element('li', {},
+    element('span', { className: 'schritt-nummer', ariaHidden: 'true' }, String(nummer + 1)),
+    element('div', {},
+      element('p', {}, schrittText(schritt, { faktor, umrechnung }), geschaetztSchild(schritt)),
+      schritt.minuten === null ? null : timerKnopf(rezept, nummer)))));
+  return { bereich: element('section', { className: 'schritte' }, element('h2', {}, 'Zubereitung'), liste), zeichne };
 }
 
 function hinweisBereich(rezept) {
@@ -186,6 +189,7 @@ export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
     return { titel: 'Nicht gefunden', inhalt: [zurueckKnopf, element('h1', {}, 'Dieses Rezept gibt es nicht.')] };
   }
   const art = [...(rezept.tags.gericht ?? []), ...(rezept.tags.ernaehrung ?? [])];
+  const schritte = schritteBereich(rezept, umrechnung);
   return {
     titel: rezept.titel,
     inhalt: [
@@ -208,8 +212,8 @@ export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
           element('a', { className: 'knopf', href: `#/kochen/${rezept.id}` }, symbol('kochen'), 'Kochen starten'),
           korbKnopf(rezept)),
         hinweisBereich(rezept),
-        zutatenBereich(rezept, umrechnung, zutaten),
-        schritteBereich(rezept),
+        zutatenBereich(rezept, umrechnung, zutaten, schritte.zeichne),
+        schritte.bereich,
         notizenBereich(rezept),
         quelleZeile(rezept.quelle)),
     ],

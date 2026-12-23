@@ -1,6 +1,8 @@
 // Prüft, ob ein Rezept das vereinbarte Format hat.
 // Bekommt alle Daten als Parameter und läuft deshalb in der App, in Skripten und in Tests.
 
+import { markiereMengen } from './rezepttext.js';
+
 const FELDER = {
   rezept: ['id', 'titel', 'beschreibung', 'portionen', 'zeit', 'bild', 'quelle', 'tags',
     'zutaten', 'schritte', 'notizen', 'pruefen', 'hinzugefuegt'],
@@ -11,10 +13,14 @@ const FELDER = {
   zutat: ['gruppe', 'original', 'menge', 'mengeBis', 'einheit', 'name', 'zutat'],
   schritt: ['text', 'minuten', 'temperaturen'],
   temperatur: ['original', 'wert', 'einheit', 'art'],
+  menge: ['original', 'menge', 'mengeBis', 'einheit'],
 };
 
 // Dürfen fehlen. „geschaetzt: true“ heißt: Die Angabe steht nicht in der Quelle, sondern wurde geschätzt.
-const OPTIONAL = { portionen: ['geschaetzt'], zeit: ['geschaetzt'], zutat: ['geschaetzt'], schritt: ['geschaetzt'] };
+// „fest: true“ an einer Menge im Schritt: gilt pro Stück („90 g Teig pro Brötchen“), wächst nicht mit den Portionen.
+const OPTIONAL = {
+  portionen: ['geschaetzt'], zeit: ['geschaetzt'], zutat: ['geschaetzt'], schritt: ['geschaetzt', 'mengen'], menge: ['fest'],
+};
 
 const istObjekt = (wert) => typeof wert === 'object' && wert !== null && !Array.isArray(wert);
 const istText = (wert) => typeof wert === 'string';
@@ -126,6 +132,29 @@ export function pruefeRezept(rezept, { einheiten, zutaten }) {
     });
   }
 
+  // Mengen im Schritt ({m1}, {m2} …): Der Portionsrechner rechnet sie mit.
+  const pruefeMengen = ({ text, mengen = [] }, ort) => {
+    if (!Array.isArray(mengen)) {
+      fehler.push(`${ort}: mengen muss eine Liste sein`);
+      return;
+    }
+    mengen.forEach((menge, j) => {
+      const ortM = `${ort}, Menge ${j + 1}`;
+      if (!pruefeFelder(menge, 'menge', ortM)) return;
+      verlange(istGefuellt(menge.original), `${ortM}: original darf nicht leer sein`);
+      if (Object.hasOwn(menge, 'fest')) verlange(menge.fest === true, `${ortM}: fest darf nur true sein oder fehlen`);
+      verlange(istPositiv(menge.menge), `${ortM}: menge muss eine Zahl größer als 0 sein`);
+      verlange(menge.mengeBis === null || (istPositiv(menge.mengeBis) && menge.mengeBis > menge.menge),
+        `${ortM}: mengeBis muss null oder größer als menge sein`);
+      verlange(einheiten[menge.einheit] !== undefined, `${ortM}: Einheit „${menge.einheit}“ steht nicht in umrechnung.json`);
+      verlange(!istText(text) || text.includes(`{m${j + 1}}`), `${ortM}: {m${j + 1}} fehlt im Text`);
+    });
+    if (!istText(text)) return;
+    for (const [platzhalter, nummer] of text.matchAll(/\{m(\d+)\}/g)) {
+      verlange(Number(nummer) >= 1 && Number(nummer) <= mengen.length, `${ort}: zu ${platzhalter} fehlt der Eintrag in mengen`);
+    }
+  };
+
   if (!Array.isArray(rezept.schritte) || rezept.schritte.length === 0) {
     fehler.push('schritte: muss eine Liste mit mindestens einem Schritt sein');
   } else {
@@ -157,8 +186,19 @@ export function pruefeRezept(rezept, { einheiten, zutaten }) {
             `${ort}: zu ${platzhalter} fehlt der Eintrag in temperaturen`);
         }
       }
+      pruefeMengen(schritt, ort);
     });
   }
 
   return fehler;
+}
+
+/**
+ * Mengen, die noch als Zahl in einem Schritt stehen und deshalb nicht mitgerechnet werden,
+ * z. B. ["Schritt 2: 60 ml"]. Prüft nur der Laptop (npm run pruefen): Die App zeigt solche Rezepte trotzdem.
+ */
+export function mengenImText(rezept, einheiten) {
+  return (rezept.schritte ?? []).flatMap(({ text }, i) => (istText(text)
+    ? markiereMengen(text, einheiten).mengen.map(({ original }) => `Schritt ${i + 1}: ${original}`)
+    : []));
 }
