@@ -1,6 +1,8 @@
 // Rezeptseite: großes Bild, Eckdaten, Zutaten mit Portionsrechner, Schritte mit Timer, Notizen und Quelle.
 
-import { istEingerichtet, ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit } from '../daten.js';
+import {
+  gibtFavoriten, istEingerichtet, ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit,
+} from '../daten.js';
 import { kurzTitel, mengeText, restText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
 import { restVon, timerVon } from '../logik/timer.js';
@@ -200,7 +202,7 @@ export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
             istEingerichtet()
               ? element('a', { className: 'rund', href: `#/bearbeiten/${rezept.id}`, ariaLabel: 'Bearbeiten' }, symbol('stift'))
               : null,
-            favoritKnopf(rezept)))),
+            gibtFavoriten() ? favoritKnopf(rezept) : null))),
       element('article', { className: 'rezept' },
         element('header', {},
           art.length === 0 ? null : element('p', { className: 'label art' }, art.join(' · ')),

@@ -4,8 +4,9 @@
 
 import { vergleiche } from './logik/abgleich.js';
 import { bereinigeListe, listenId, spieleNach } from './logik/einkauf.js';
-import { bereinigeFavoriten, favoritenDatei, spieleFavoritenNach } from './logik/favoriten.js';
-import { bereinigePersonen } from './logik/personen.js';
+import {
+  bereinigePersonDatei, bereinigePersonen, lieblingeName, spielePersonNach,
+} from './logik/personen.js';
 import { pruefeRezept } from './logik/pruefung.js';
 import { ergaenzeTimer } from './logik/timer.js';
 
@@ -19,14 +20,14 @@ const REPOSITORY = 'rezepte';
 const ZWEIG = 'main';
 const ABLAGE = 'eingang/handy';
 const EINKAUF = 'einkauf';
-const FAVORITEN_DATEI = 'daten/favoriten.json';
 
 // Namen im localStorage
 const ZUGANG = 'rezeptapp:zugang';
 const ABGLEICH = 'rezeptapp:abgleich';
 const ENTWURF = 'rezeptapp:ablage-entwurf';
-const FAVORITEN = 'rezeptapp:favoriten'; // bis Version 20: nur die Liste dieses Geräts
-const FAVORITEN_STAND = 'rezeptapp:favoriten-stand';
+const FAVORITEN = 'rezeptapp:favoriten'; // bis Version 20: Herzen nur auf diesem Gerät
+const FAVORITEN_STAND = 'rezeptapp:favoriten-stand'; // bis Version 23: gemeinsame Herzen aller
+const STAND = 'rezeptapp:stand:'; // + id der Person: ihre Favoriten und Auswahl
 const FORMULAR = 'rezeptapp:formular:'; // + „neu“ oder die id: halb ausgefülltes Formular
 const TIMER = 'rezeptapp:timer';
 const KOCHEN = 'rezeptapp:kochen';
@@ -50,8 +51,8 @@ const BILDTYPEN = {
 // Welche Dateien des Repositorys in welchem lokalen Speicher landen
 const BEREICHE = [
   { speicher: 'rezepte', muster: /^rezepte\/([^/]+\.json)$/ },
-  // Zutaten (mit Synonymen für die Suche), Sammlungen und Personen, vor den großen Bildern
-  { speicher: 'daten', muster: /^daten\/((?:zutaten|sammlungen|personen)\.json)$/ },
+  // Zutaten (mit Synonymen für die Suche), Sammlungen, Personen und ihre Listen, vor den großen Bildern
+  { speicher: 'daten', muster: /^daten\/((?:zutaten|sammlungen|personen)\.json)$|^(personen\/[a-z0-9-]+\.json)$/ },
   { speicher: 'bilder', muster: /^rezepte\/bilder\/([^/]+\.(?:jpe?g|png|webp|svg))$/ },
 ];
 
@@ -121,7 +122,7 @@ export async function entferneZugang() {
   localStorage.removeItem(ENTWURF);
   localStorage.removeItem(FAVORITEN);
   localStorage.removeItem(FAVORITEN_STAND);
-  for (const name of Object.keys(localStorage)) if (name.startsWith(FORMULAR)) localStorage.removeItem(name);
+  for (const name of Object.keys(localStorage)) if (name.startsWith(FORMULAR) || name.startsWith(STAND)) localStorage.removeItem(name);
   localStorage.removeItem(TIMER);
   localStorage.removeItem(KOCHEN);
   localStorage.removeItem(EINKAUF_LISTE);
@@ -289,7 +290,7 @@ async function fuehreAbgleichDurch(beiAenderung) {
     const quelle = new Map();
     for (const { path, sha } of dateiliste) {
       const treffer = path.match(muster);
-      if (treffer) quelle.set(treffer[1], sha);
+      if (treffer) quelle.set(treffer[1] ?? treffer[2], sha);
     }
     const lokal = new Map(await imSpeicher(speicher, 'readonly', (ablage) => ablage.getAllKeys()));
     const { laden, loeschen } = vergleiche(quelle, lokal);
@@ -324,9 +325,13 @@ async function fuehreAbgleichDurch(beiAenderung) {
   }
 
   pruefeRunde();
-  // Favoriten zuletzt: Ein Fehler dabei soll das Laden der Rezepte nicht aufhalten
-  const favoritenSha = dateiliste.find(({ path }) => path === FAVORITEN_DATEI)?.sha ?? null;
-  if (await gleicheFavoritenAb(favoritenSha).catch((fehler) => { console.error(fehler); return false; })) beiAenderung();
+  // Favoriten und Auswahl zuletzt: Ein Fehler dabei soll das Laden der Rezepte nicht aufhalten
+  const person = wessen();
+  if (person) {
+    await bereiteStandVor(person);
+    const sha = dateiliste.find(({ path }) => path === personDatei(person))?.sha ?? null;
+    if (await gleicheEigenesAb(person, sha).catch((fehler) => { console.error(fehler); return false; })) beiAenderung();
+  }
   pruefeRunde();
   localStorage.setItem(ABGLEICH, new Date().toISOString());
 }
@@ -446,10 +451,17 @@ async function leseGespeicherte() {
   };
 }
 
-/** Alle Rezepte, nach Titel sortiert. favorit: ob es ein Herz hat. */
+/**
+ * Alle Rezepte, nach Titel sortiert. favorit: ob es bei der gewählten Person ein Herz hat.
+ * meins: ob es in ihrer Auswahl („Meine“) steht.
+ */
 export async function ladeRezepte() {
-  const favoriten = new Set(aktuelleFavoriten());
-  return (await ladeBestand()).rezepte.map((rezept) => ({ ...rezept, favorit: favoriten.has(rezept.id) }));
+  const person = wessen();
+  if (person) await bereiteStandVor(person);
+  const { favoriten, auswahl } = person ? aktuellerStand(person) : bereinigePersonDatei(null);
+  const herzen = new Set(favoriten);
+  const meine = new Set(auswahl);
+  return (await ladeBestand()).rezepte.map((rezept) => ({ ...rezept, favorit: herzen.has(rezept.id), meins: meine.has(rezept.id) }));
 }
 
 
@@ -958,6 +970,7 @@ async function merkeLokal(speicher, datei, eintrag) {
     if (eintrag) ablage.put({ datei, ...eintrag });
   });
   if (speicher === 'rezepte') bestand = null;
+  if (speicher === 'daten') zusatzdaten.delete(datei);
   if (speicher === 'bilder') vergissBild(datei);
 }
 
@@ -1056,7 +1069,11 @@ export async function loescheRezept(rezept, { version, trotzdem = false }) {
   }
   await merkeLokal('rezepte', `${rezept.id}.json`, null);
   if (rezept.bild) await loescheBild(zugang, rezept.bild, `Foto gelöscht: ${rezept.titel}`).catch(() => {});
-  if (aktuelleFavoriten().includes(rezept.id)) setzeFavorit(rezept.id, false);
+  const person = wessen();
+  if (!person) return;
+  const { favoriten, auswahl } = aktuellerStand(person);
+  if (favoriten.includes(rezept.id)) setzeFavorit(rezept.id, false);
+  if (auswahl.includes(rezept.id)) setzeAuswahl(rezept.id, false);
 }
 
 /** Halb ausgefülltes Formular („neu“ oder die id des Rezepts), bleibt auch ohne Internet und nach dem Schließen. */
@@ -1078,90 +1095,164 @@ export function speichereFormularEntwurf(schluessel, entwurf) {
   return schreibeObjekt(FORMULAR + schluessel, entwurf);
 }
 
-// ---------- Favoriten ----------
-// Gemeinsam für alle Geräte in daten/favoriten.json, abgeglichen mit Handgriffen wie die Einkaufslisten
-// (siehe logik/favoriten.js). Auf dem Gerät: { liste, sha, handgriffe } im localStorage.
-// Ohne Zugangsschlüssel bleiben sie nur auf diesem Gerät.
 
-let favoritenKette = Promise.resolve();
-let favoritenUhr = null;
+// ---------- Favoriten und Auswahl ----------
+// Pro Person in personen/<id>.json, abgeglichen mit Handgriffen wie die Einkaufslisten
+// (siehe logik/personen.js). Auf dem Gerät pro Person { inhalt, sha, handgriffe } im localStorage.
+// Ohne Zugangsschlüssel (Vorschau) bleiben die Herzen nur auf diesem Gerät.
 
-function liesFavoritenStand() {
-  const stand = liesObjekt(FAVORITEN_STAND);
-  if (Array.isArray(stand.liste) && Array.isArray(stand.handgriffe)) {
-    return { liste: stand.liste, sha: stand.sha ?? null, handgriffe: stand.handgriffe };
-  }
-  // Frühere Versionen: Herzen nur auf diesem Gerät. Sie werden beim nächsten Abgleich zu allen gebracht.
-  const bisher = liesListe(FAVORITEN);
-  const neu = { liste: [], sha: null, handgriffe: bisher.map((id) => ({ id, wert: true })) };
-  if (bisher.length > 0 && schreibeObjekt(FAVORITEN_STAND, neu)) localStorage.removeItem(FAVORITEN);
-  return neu;
+const VORSCHAU = 'vorschau';
+const personDatei = (person) => `personen/${person}.json`;
+
+let eigenesKette = Promise.resolve();
+let eigenesUhr = null;
+
+/** Wessen Favoriten und Auswahl gelten: die gewählte Person, in der Vorschau „vorschau“, sonst null. */
+function wessen() {
+  if (!istEingerichtet()) return VORSCHAU;
+  const person = ladePerson();
+  return /^[a-z0-9-]+$/.test(person ?? '') ? person : null;
 }
 
-const aktuelleFavoriten = () => {
-  const { liste, handgriffe } = liesFavoritenStand();
-  return spieleFavoritenNach(liste, handgriffe);
+/** Ob es auf diesem Gerät Herzen gibt (ja, außer es ist noch niemand gewählt). */
+export const gibtFavoriten = () => wessen() !== null;
+
+/** Ob es „Meine“ und „Alle“ gibt: nur mit Schlüssel und gewählter Person. */
+export const gibtAuswahl = () => istEingerichtet() && wessen() !== null;
+
+function liesStand(person) {
+  const stand = liesObjekt(STAND + person);
+  if (stand.inhalt && Array.isArray(stand.handgriffe)) {
+    return { inhalt: bereinigePersonDatei(stand.inhalt), sha: stand.sha ?? null, handgriffe: stand.handgriffe };
+  }
+  return { inhalt: bereinigePersonDatei(null), sha: null, handgriffe: [] };
+}
+
+const aktuellerStand = (person) => {
+  const { inhalt, handgriffe } = liesStand(person);
+  return spielePersonNach(inhalt, handgriffe);
 };
 
-/** Setzt oder entfernt das Herz, auf allen Geräten. false, wenn es sich nicht speichern ließ. */
-export function setzeFavorit(id, istFavorit) {
-  const stand = liesFavoritenStand();
-  const handgriff = { id, wert: istFavorit };
-  const neu = istEingerichtet()
-    ? { ...stand, handgriffe: [...stand.handgriffe, handgriff] }
-    : { ...stand, liste: spieleFavoritenNach(stand.liste, [handgriff]) };
-  if (!schreibeObjekt(FAVORITEN_STAND, neu)) return false;
-  if (istEingerichtet()) {
-    clearTimeout(favoritenUhr);
-    favoritenUhr = setTimeout(() => gleicheFavoritenAb().catch(() => {}), 2000);
+/**
+ * Bevor eine Person ihre Listen zum ersten Mal auf diesem Gerät braucht: den zuletzt geladenen Stand
+ * aus dem Speicher nehmen, damit nach dem Wechseln gleich alles da ist. Herzen aus früheren Versionen
+ * (gemeinsam für alle oder nur auf diesem Gerät) kommen als Handgriffe dazu.
+ */
+async function bereiteStandVor(person) {
+  const bisherigeHerzen = () => {
+    const alt = liesObjekt(FAVORITEN_STAND);
+    // Die gemeinsame Liste von GitHub steckt schon in personen/<id>.json, nur Ungespeichertes zählt
+    const offen = Array.isArray(alt.handgriffe) ? alt.handgriffe : [];
+    const nurHier = person === VORSCHAU && Array.isArray(alt.liste) ? alt.liste.map((id) => ({ id, wert: true })) : [];
+    return [...nurHier, ...offen, ...liesListe(FAVORITEN).map((id) => ({ id, wert: true }))]
+      .map(({ id, wert }) => ({ art: 'favorit', id, wert }));
+  };
+  const alteSchluessel = () => {
+    try {
+      return localStorage.getItem(FAVORITEN_STAND) !== null || localStorage.getItem(FAVORITEN) !== null;
+    } catch {
+      return false;
+    }
+  };
+
+  if (Object.keys(liesObjekt(STAND + person)).length === 0) {
+    const datei = personDatei(person);
+    const [inhalt, sha] = person === VORSCHAU ? [null, null]
+      : await Promise.all([ladeZusatz(datei, null), bekannterSha('daten', datei)]);
+    // Ein gleichzeitiger Aufruf kann den Stand inzwischen angelegt haben
+    if (Object.keys(liesObjekt(STAND + person)).length === 0) {
+      schreibeObjekt(STAND + person, { inhalt: bereinigePersonDatei(inhalt), sha: inhalt ? sha : null, handgriffe: [] });
+    }
+  }
+  if (alteSchluessel()) {
+    const stand = liesStand(person);
+    if (schreibeObjekt(STAND + person, { ...stand, handgriffe: [...stand.handgriffe, ...bisherigeHerzen()] })) {
+      localStorage.removeItem(FAVORITEN_STAND);
+      localStorage.removeItem(FAVORITEN);
+    }
+  }
+}
+
+function setzeEigenes(art, id, wert) {
+  const person = wessen();
+  if (!person || (art === 'auswahl' && person === VORSCHAU)) return false;
+  const stand = liesStand(person);
+  const handgriff = { art, id, wert };
+  const neu = person === VORSCHAU
+    ? { ...stand, inhalt: spielePersonNach(stand.inhalt, [handgriff]) }
+    : { ...stand, handgriffe: [...stand.handgriffe, handgriff] };
+  if (!schreibeObjekt(STAND + person, neu)) return false;
+  if (person !== VORSCHAU) {
+    clearTimeout(eigenesUhr);
+    eigenesUhr = setTimeout(() => gleicheEigenesAb(person).catch(() => {}), 2000);
   }
   return true;
 }
 
+/** Setzt oder entfernt das Herz der gewählten Person, auf allen Geräten. false, wenn es nicht ging. */
+export const setzeFavorit = (id, istFavorit) => setzeEigenes('favorit', id, istFavorit);
+
+/** Nimmt ein Rezept in „Meine“ der gewählten Person auf oder heraus. false, wenn es nicht ging. */
+export const setzeAuswahl = (id, istMeins) => setzeEigenes('auswahl', id, istMeins);
+
+/** Favoriten der anderen Personen: [{ name: "Annas Lieblinge", rezepte: [ids] }], leere weggelassen. */
+export async function ladeLieblinge() {
+  if (!istEingerichtet()) return [];
+  const ich = wessen();
+  const andere = (await ladePersonen()).filter(({ id }) => id !== ich);
+  const dateien = await Promise.all(andere.map(({ id }) => ladeZusatz(personDatei(id), null)));
+  return andere
+    .map(({ name }, i) => ({ name: lieblingeName(name), rezepte: bereinigePersonDatei(dateien[i]).favoriten }))
+    .filter(({ rezepte }) => rezepte.length > 0);
+}
+
 /**
- * Holt die Favoriten von GitHub und speichert die eigenen Handgriffe. Läuft nie zweimal gleichzeitig.
+ * Holt die Datei der Person von GitHub und speichert ihre Handgriffe. Läuft nie zweimal gleichzeitig.
  * shaAufGithub: Prüfsumme aus der Dateiliste (null = es gibt die Datei nicht), undefined = unbekannt.
- * Ergebnis: true, wenn sich an den Herzen etwas geändert hat.
+ * Ergebnis: true, wenn sich an Herzen oder Auswahl etwas geändert hat.
  */
-function gleicheFavoritenAb(shaAufGithub) {
-  const dieser = favoritenKette.then(() => fuehreFavoritenAbgleichDurch(shaAufGithub));
-  favoritenKette = dieser.catch(() => {});
+function gleicheEigenesAb(person, shaAufGithub) {
+  const dieser = eigenesKette.then(() => fuehreEigenesAbgleichDurch(person, shaAufGithub));
+  eigenesKette = dieser.catch(() => {});
   return dieser;
 }
 
-async function fuehreFavoritenAbgleichDurch(shaAufGithub) {
+async function fuehreEigenesAbgleichDurch(person, shaAufGithub) {
   const zugang = liesZugang();
   if (!zugang) return false;
+  const datei = personDatei(person);
   const meineRunde = runde;
-  const vorher = aktuelleFavoriten().join(',');
+  const vorher = JSON.stringify(aktuellerStand(person));
   const merke = (aendere) => {
     if (runde !== meineRunde) throw new DatenFehler('abgebrochen', 'Der Abgleich wurde abgebrochen.');
-    schreibeObjekt(FAVORITEN_STAND, aendere(liesFavoritenStand()));
+    schreibeObjekt(STAND + person, aendere(liesStand(person)));
   };
+  const lies = (daten) => bereinigePersonDatei(liesJson(daten));
 
-  if (shaAufGithub !== undefined && shaAufGithub !== liesFavoritenStand().sha) {
-    const liste = shaAufGithub === null ? [] : bereinigeFavoriten(liesJson(await frageGithub(
-      `/repos/${zugang.besitzer}/${REPOSITORY}/git/blobs/${shaAufGithub}`, zugang.schluessel, { roh: true })));
-    merke((stand) => ({ ...stand, liste, sha: shaAufGithub }));
+  if (shaAufGithub !== undefined && shaAufGithub !== liesStand(person).sha) {
+    const inhalt = shaAufGithub === null ? bereinigePersonDatei(null) : lies(await frageGithub(
+      `/repos/${zugang.besitzer}/${REPOSITORY}/git/blobs/${shaAufGithub}`, zugang.schluessel, { roh: true }));
+    merke((stand) => ({ ...stand, inhalt, sha: shaAufGithub }));
   }
 
-  for (let versuch = 0; liesFavoritenStand().handgriffe.length > 0; versuch += 1) {
-    if (versuch === 5) throw new DatenFehler('github', 'Die Favoriten ließen sich gerade nicht speichern.');
-    const stand = liesFavoritenStand();
+  for (let versuch = 0; liesStand(person).handgriffe.length > 0; versuch += 1) {
+    if (versuch === 5) throw new DatenFehler('github', 'Favoriten und Auswahl ließen sich gerade nicht speichern.');
+    const stand = liesStand(person);
     const anzahl = stand.handgriffe.length;
-    const neu = spieleFavoritenNach(stand.liste, stand.handgriffe);
-    let sha = stand.sha;
-    if (sha === null || neu.join(',') !== stand.liste.join(',')) {
-      const ergebnis = await schreibeDatei(zugang, FAVORITEN_DATEI, alsJsonBytes(favoritenDatei(neu)), { sha, nachricht: 'Favoriten' });
+    const neu = spielePersonNach(stand.inhalt, stand.handgriffe);
+    let { sha } = stand;
+    if (sha === null || JSON.stringify(neu) !== JSON.stringify(stand.inhalt)) {
+      const ergebnis = await schreibeDatei(zugang, datei, alsJsonBytes(neu), { sha, nachricht: `Favoriten und Auswahl (${person})` });
       if (ergebnis.konflikt) {
         // Ein anderes Gerät hat inzwischen gespeichert: dessen Fassung holen und nachspielen
-        const aktuell = await holeDatei(zugang, FAVORITEN_DATEI);
-        merke((alt) => ({ ...alt, liste: aktuell.sha === null ? [] : bereinigeFavoriten(liesJson(aktuell.daten)), sha: aktuell.sha }));
+        const aktuell = await holeDatei(zugang, datei);
+        merke((alt) => ({ ...alt, inhalt: aktuell.sha === null ? bereinigePersonDatei(null) : lies(aktuell.daten), sha: aktuell.sha }));
         continue;
       }
       ({ sha } = ergebnis);
+      await merkeLokal('daten', datei, { sha, inhalt: neu }).catch(() => {});
     }
-    merke((alt) => ({ liste: neu, sha, handgriffe: alt.handgriffe.slice(anzahl) }));
+    merke((alt) => ({ inhalt: neu, sha, handgriffe: alt.handgriffe.slice(anzahl) }));
   }
-  return aktuelleFavoriten().join(',') !== vorher;
+  return JSON.stringify(aktuellerStand(person)) !== vorher;
 }
