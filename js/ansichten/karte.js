@@ -1,6 +1,6 @@
 // Rezept als Kachel: Bild (sonst Emoji der Hauptzutat), Titel und Merkmale. Für „Rezepte“ und Sammlungen.
 
-import { ladeBildAdresse } from '../daten.js';
+import { gibtAuswahl, ladeBildAdresse } from '../daten.js';
 import { merkmale } from '../logik/anzeige.js';
 import { hauptSymbol } from '../logik/zutaten.js';
 import { element, rezeptBild } from './element.js';
@@ -19,7 +19,10 @@ export function rezeptKachel(rezept, zutaten) {
 /** Liste von Kacheln, zwei nebeneinander, auf breiten Bildschirmen mehr. */
 export const kachelRaster = (rezepte, zutaten) => element('ul', { className: 'raster' }, ...rezepte.map((rezept) => rezeptKachel(rezept, zutaten)));
 
-/** Kopf für „Rezepte“ und „Sammlungen“: Titel, Knopf rechts und der Umschalter „Alle | Sammlungen“. */
+/**
+ * Kopf für „Rezepte“ und „Sammlungen“: Titel, Knopf rechts und der Umschalter
+ * „Meine | Alle | Sammlungen“ (ohne gewählte Person nur „Alle | Sammlungen“).
+ */
 export function rezepteKopf(aktiv, knopf) {
   const reiter = (name, ziel) => {
     const link = element('a', { href: ziel }, name);
@@ -28,6 +31,8 @@ export function rezepteKopf(aktiv, knopf) {
   };
   return [
     element('header', { className: 'seiten-kopf' }, element('h1', {}, 'Rezepte'), knopf),
-    element('nav', { className: 'umschalter', ariaLabel: 'Ansicht' }, reiter('Alle', '#/rezepte'), reiter('Sammlungen', '#/sammlungen')),
+    element('nav', { className: 'umschalter', ariaLabel: 'Ansicht' },
+      ...(gibtAuswahl() ? [reiter('Meine', '#/rezepte'), reiter('Alle', '#/alle')] : [reiter('Alle', '#/rezepte')]),
+      reiter('Sammlungen', '#/sammlungen')),
   ];
 }

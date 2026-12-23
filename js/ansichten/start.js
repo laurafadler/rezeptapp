@@ -1,7 +1,7 @@
 // Start: „Heute“ mit drei Ideen für den Tag, die Anlass-Zeile und der Weg zu den Einstellungen.
 
 import {
-  istEingerichtet, ladeBildAdresse, ladePerson, ladePersonen, ladeRezepte, ladeZutaten, laeuftAbgleich,
+  gibtAuswahl, istEingerichtet, ladeBildAdresse, ladePerson, ladePersonen, ladeRezepte, ladeZutaten, laeuftAbgleich,
 } from '../daten.js';
 import { merkmale } from '../logik/anzeige.js';
 import { dreiFuerHeute, saisonSammlung } from '../logik/heute.js';
@@ -97,7 +97,9 @@ export async function startAnsicht() {
     ladeRezepte(), ladeZutaten(), ladeAlleSammlungen(), ladePersonen().catch(() => [])]);
   const person = ladePerson();
   const ohnePerson = personen.length > 0 && !personen.some(({ id }) => id === person);
-  const ideen = dreiFuerHeute(rezepte, heute);
+  // Ideen nur aus der eigenen Auswahl, solange es dort etwas gibt
+  const eigene = gibtAuswahl() ? rezepte.filter(({ meins }) => meins) : [];
+  const ideen = dreiFuerHeute(eigene.length > 0 ? eigene : rezepte, heute);
 
   let inhalt;
   if (rezepte.length === 0 && laeuftAbgleich()) {

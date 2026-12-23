@@ -1,7 +1,8 @@
 // Rezeptseite: großes Bild, Eckdaten, Zutaten mit Portionsrechner, Schritte mit Timer, Notizen und Quelle.
 
 import {
-  gibtFavoriten, istEingerichtet, ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeFavorit,
+  gibtAuswahl, gibtFavoriten, istEingerichtet, ladeBildAdresse, ladeRezept, ladeUmrechnung, ladeZutaten, setzeAuswahl,
+  setzeFavorit,
 } from '../daten.js';
 import { kurzTitel, mengeText, restText, schrittText, zeitText, zutatenGruppen } from '../logik/anzeige.js';
 import { istSichererLink } from '../logik/pruefung.js';
@@ -177,6 +178,22 @@ function favoritKnopf(rezept) {
   return knopf;
 }
 
+/** „Zu meinen Rezepten“: nimmt das Rezept in die eigene Auswahl auf oder wieder heraus. */
+function meineKnopf(rezept) {
+  let istMeins = rezept.meins;
+  const knopf = element('button', { type: 'button', className: 'pille meine-knopf' });
+  const zeige = () => {
+    knopf.replaceChildren(symbol(istMeins ? 'haken' : 'plus'), istMeins ? 'In meinen Rezepten' : 'Zu meinen Rezepten');
+    knopf.ariaPressed = String(istMeins);
+  };
+  knopf.addEventListener('click', () => {
+    if (setzeAuswahl(rezept.id, !istMeins)) istMeins = !istMeins;
+    zeige();
+  });
+  zeige();
+  return knopf;
+}
+
 function korbKnopf(rezept) {
   const knopf = element('button', { type: 'button', className: 'rund korb', ariaLabel: 'Auf die Einkaufsliste' }, symbol('einkauf'));
   knopf.addEventListener('click', () => aufDieListe(rezept, gewaehltePortionen(rezept)));
@@ -213,6 +230,7 @@ export async function rezeptAnsicht(id, zurueck = '#/rezepte') {
         element('div', { className: 'aktionen' },
           element('a', { className: 'knopf', href: `#/kochen/${rezept.id}` }, symbol('kochen'), 'Kochen starten'),
           korbKnopf(rezept)),
+        gibtAuswahl() ? meineKnopf(rezept) : null,
         hinweisBereich(rezept),
         zutatenBereich(rezept, umrechnung, zutaten, schritte.zeichne),
         schritte.bereich,

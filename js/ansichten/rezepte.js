@@ -1,6 +1,6 @@
 // Seite „Rezepte · Alle“: Suche, Zutaten zum Antippen, Filter als Blatt von unten, Sortieren und Kacheln.
 
-import { istEingerichtet, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
+import { gibtAuswahl, istEingerichtet, ladeRezepte, ladeZutaten, laeuftAbgleich } from '../daten.js';
 import { FILTER_ARTEN, SORTIERUNGEN, findeRezepte } from '../logik/suche.js';
 import { schalteZutat } from '../logik/zutaten.js';
 import { oeffneBlatt } from './blatt.js';
@@ -178,18 +178,24 @@ function suchBereich(rezepte, zutaten) {
   ];
 }
 
-export async function rezepteAnsicht() {
-  const [rezepte, zutaten] = await Promise.all([ladeRezepte(), ladeZutaten()]);
+/** alle: alle Rezepte statt nur „Meine“. Ohne gewählte Person gibt es nur alle. */
+export async function rezepteAnsicht({ alle = false } = {}) {
+  const [alleRezepte, zutaten] = await Promise.all([ladeRezepte(), ladeZutaten()]);
+  const meine = gibtAuswahl() && !alle;
+  const rezepte = meine ? alleRezepte.filter(({ meins }) => meins) : alleRezepte;
   let inhalt;
-  if (rezepte.length === 0) {
+  if (alleRezepte.length === 0) {
     inhalt = [element('p', { className: 'status' }, laeuftAbgleich() ? 'Rezepte werden geladen …' : 'Noch keine Rezepte vorhanden.')];
+  } else if (rezepte.length === 0) {
+    inhalt = [element('p', { className: 'status' }, 'Hier stehen deine Rezepte. Such dir welche unter ',
+      element('a', { href: '#/alle' }, 'Alle'), ' aus und tippe dort auf „Zu meinen Rezepten“.')];
   } else {
     inhalt = suchBereich(rezepte, zutaten);
   }
   return {
     titel: 'Rezepte',
     inhalt: [
-      ...rezepteKopf('Alle', element('a', { className: 'pille', href: '#/neu' }, symbol('plus'), 'Neu')),
+      ...rezepteKopf(meine ? 'Meine' : 'Alle', element('a', { className: 'pille', href: '#/neu' }, symbol('plus'), 'Neu')),
       istEingerichtet()
         ? null
         : element('p', { className: 'hinweis-zeile' }, 'Das sind erfundene Beispiele. ',

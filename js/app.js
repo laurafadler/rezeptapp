@@ -1,6 +1,7 @@
 // Start der App. Wählt anhand der Adresse die passende Ansicht:
 //   #/                 Start
-//   #/rezepte          alle Rezepte mit Suche und Filter
+//   #/rezepte          meine Rezepte (Auswahl der gewählten Person) mit Suche und Filter, sonst alle
+//   #/alle             alle Rezepte
 //   #/sammlungen       alle Sammlungen
 //   #/sammlung/<name>  eine Sammlung
 //   #/rezept/<id>      Rezeptseite
@@ -84,9 +85,9 @@ function waehleAnsicht() {
   if (kochen) return kochmodusAnsicht(kochen[1]);
   const treffer = location.hash.match(/^#\/rezept\/([a-z0-9-]+)$/);
   if (treffer) return rezeptAnsicht(treffer[1], herkunft);
-  if (location.hash === '#/rezepte') {
-    herkunft = '#/rezepte';
-    return rezepteAnsicht();
+  if (location.hash === '#/rezepte' || location.hash === '#/alle') {
+    herkunft = location.hash;
+    return rezepteAnsicht({ alle: location.hash === '#/alle' });
   }
   herkunft = '#/';
   return startAnsicht();

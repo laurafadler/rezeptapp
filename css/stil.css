@@ -834,6 +834,8 @@ main > .rund { margin-bottom: var(--abstand-4); }
 
 /* Auf die Einkaufsliste: Zutaten zum Abwählen */
 .aktionen .korb { width: 52px; height: 52px; }
+.meine-knopf { margin: calc(-1 * var(--abstand-2)) 0 var(--abstand-5); }
+.meine-knopf[aria-pressed="true"] { border-color: var(--farbe-linie); background: none; color: var(--farbe-neben); }
 .auswahl-liste { margin: 0; padding: 0; list-style: none; }
 .auswahl-zeile {
   display: grid;

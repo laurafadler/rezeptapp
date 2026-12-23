@@ -1007,7 +1007,7 @@ async function loescheBild(zugang, datei, nachricht) {
 }
 
 /**
- * Speichert ein Rezept bei GitHub und auf dem Gerät. Gibt das gespeicherte Rezept zurück
+ * Speichert ein Rezept bei GitHub und auf dem Gerät, ein neues auch in der Auswahl der gewählten Person. Gibt das gespeicherte Rezept zurück
  * (bei neuen Rezepten kann die id ein „-2“ bekommen haben, wenn es sie inzwischen gibt).
  * neu: true für ein neues Rezept. version: Fassung, auf der die Änderung beruht (ladeRezeptVersion).
  * foto: undefined = Bild bleibt, Blob = neues Foto (JPEG), null = Bild entfernen.
@@ -1037,6 +1037,8 @@ export async function speichereRezept(rezept, { neu = false, version = null, fot
     gespeichert = { ...rezept, id, bild: rezept.bild === null ? null : `${id}.jpg` };
   }
   await merkeLokal('rezepte', `${gespeichert.id}.json`, { sha, inhalt: gespeichert });
+  // Wer ein Rezept anlegt, hat es gleich unter „Meine“
+  if (neu) setzeAuswahl(gespeichert.id, true);
 
   try {
     if (foto && gespeichert.bild) {
@@ -1155,14 +1157,12 @@ async function bereiteStandVor(person) {
     }
   };
 
-  if (Object.keys(liesObjekt(STAND + person)).length === 0) {
+  const ohneStand = () => Object.keys(liesObjekt(STAND + person)).length === 0;
+  if (person !== VORSCHAU && ohneStand()) {
     const datei = personDatei(person);
-    const [inhalt, sha] = person === VORSCHAU ? [null, null]
-      : await Promise.all([ladeZusatz(datei, null), bekannterSha('daten', datei)]);
+    const [inhalt, sha] = await Promise.all([ladeZusatz(datei, null), bekannterSha('daten', datei)]);
     // Ein gleichzeitiger Aufruf kann den Stand inzwischen angelegt haben
-    if (Object.keys(liesObjekt(STAND + person)).length === 0) {
-      schreibeObjekt(STAND + person, { inhalt: bereinigePersonDatei(inhalt), sha: inhalt ? sha : null, handgriffe: [] });
-    }
+    if (inhalt && sha && ohneStand()) schreibeObjekt(STAND + person, { inhalt: bereinigePersonDatei(inhalt), sha, handgriffe: [] });
   }
   if (alteSchluessel()) {
     const stand = liesStand(person);
